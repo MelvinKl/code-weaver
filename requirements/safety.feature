@@ -17,13 +17,6 @@ Feature: Secrets and safety
     And it is stored as a GitHub secret, never in the repo
 
   @safety
-  Scenario: The LLM backend needs no secret
-    Given the backend is the internal keyless llama-swap
-    When the setup stage configures pi for the run from the run's provided model configuration
-    Then no API key secret is required
-    And the backend configuration is provided for the run via a GitHub secret, not a pre-requisite of the runner environment
-
-  @safety
   Scenario: Every loop in the pipeline respects its cap
     Given the pipeline contains the guard repair, review-fix and gate-fix loops
     Then every bounded loop is bounded by its iteration cap alone

@@ -48,7 +48,7 @@ Feature: Automatic release on main branch changes
     And the version numbers of published releases never repeat and never decrease
 
   @issue-21 @auto-release
-  Scenario: The release flow no longer carries the semver scheme
+  Scenario: The release flow does not carry the semver scheme
     Given the release workflow that publishes the code-weaver repo's versions
     When its trigger and tag configuration are read
     Then it fires on the main branch's advance rather than on a maintainer's manual tag

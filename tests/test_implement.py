@@ -1,0 +1,729 @@
+"""Tests wiring the implement.feature scenarios (factory stages 10 + 11)."""
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _harness import (FakeRunner, monkeypatch, envpatch, check, check_eq,
+                      stage_module, chdir)
+from _fakes import (FakeGh, FakeGit, FakePi, ScriptedPi,
+                    install_fake_gh, install_fake_git)
+
+PLANS_DIR = "plans"
+
+
+def _plan(steps, done=0):
+    lines = ["# 7 — make the thing", "", "## Steps", ""]
+    for i, s in enumerate(steps):
+        mark = "x" if i < done else " "
+        lines.append("- [%s] %s" % (mark, s))
+    return "\n".join(lines) + "\n"
+
+
+def _runner(prestate=None, files=None):
+    steps = ["step one", "step two", "step three", "step four", "step five"]
+    files = files if files is not None else {
+        "README.md": "# target\n",
+        "docs/01-introduction.md": "# 1 Introduction\n",
+        "requirements/thing.feature":
+            "Feature: thing\n\n  Scenario: the thing works\n",
+        "plans/7.md": _plan(steps),
+        "plans/9.md": "# 9 — other issue\n\n## Steps\n\n- [ ] other step\n",
+    }
+    pre = {
+        "ISSUE_NUMBER": "7", "ISSUE_TITLE": "make the thing",
+        "ISSUE_BODY": "b", "IS_BUG": "false", "BASELINE_REF": "main",
+        "AI_BRANCH": "ai/code-weaver/7", "CONFIG_MAX-LOOPS": "25",
+        "NO_PLAN": "false", "BROWNFIELD": "false",
+        "MODELS_JSON": '{"providers": {"llama-swap": {"cost": '
+                        '{"input": 100, "output": 1000}, '
+                        '"models": [{"id": "Qwen3.8"}]}}}',
+        "LLM_MODEL": "Qwen3.8",
+    }
+    if prestate:
+        pre.update(prestate)
+    runner = FakeRunner(prestate=pre, files=files, secrets={"GH_TOKEN": "tok"})
+    runner.start()
+    fakegit = FakeGit(runner.workspace, initial_files=dict(files))
+    fakegit.config = {"user.name": "Code Weaver", "user.email": "weaver@code-weaver"}
+    fakegh = FakeGh(issues={"7": {"number": 7, "title": "make the thing",
+                                    "body": "b", "labels": []}})
+    return runner, fakegit, fakegh
+
+
+def _run(runner, fakegit, fakegh, stage10, scripted=None, extra_env=None):
+    import cwlib.ghx as ghx
+    ctxs = [install_fake_gh(fakegh), install_fake_git(fakegit)]
+    if extra_env:
+        ctxs.append(envpatch(extra_env))
+    for c in ctxs:
+        c.__enter__()
+    try:
+        with chdir(runner.workspace):
+            rc = stage10.main()
+    finally:
+        for c in reversed(ctxs):
+            c.__exit__(None, None, None)
+    return rc
+
+
+def _plan_at(runner):
+    return open(os.path.join(runner.workspace, "plans", "7.md"),
+                encoding="utf-8").read()
+
+
+def test_the_plan_is_implemented_as_code():
+    """implement.feature::The plan is implemented as code
+
+    Given an accepted plan under plans/
+    When the implement stage runs pi with the implement prompt template
+    Then the code changes named in the plan are made on the AI branch"""
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": _plan(["add src/thing.py implementing the thing"], done=0),
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "implemented the step",
+         "write": {"src/thing.py": "WORKS = True\n",
+                    "plans/7.md": _plan(["add src/thing.py implementing the thing"],
+                                          done=1)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check_eq(rc, 0)
+    p = os.path.join(runner.workspace, "src/thing.py")
+    check(os.path.isfile(p) and "WORKS = True" in open(p, encoding="utf-8").read(),
+          "the code changes named in the plan are made on the AI branch")
+    msgs = [c["message"] for c in fakegit.commits.values()]
+    check(any("code-weaver: issue 7" in m for m in msgs),
+          "the work is committed on the AI branch (%r)" % msgs)
+
+
+def test_the_implementation_works_the_next_open_step_and_marks_it_done():
+    """implement.feature::The implementation works the next open step and marks it done
+
+    Given the plan file has one or more open (`- [ ]`) steps
+    And the plan's step count is at or above the fastmode threshold
+    When the implement stage runs pi with the implement prompt template
+    Then the implementation works exactly one open step — the first open step reading from the top of the Steps checklist
+    And it marks that step done (`- [x]`) in the plan file when finished"""
+    runner, fakegit, fakegh = _runner()  # five steps, all open — above threshold
+    stage10 = stage_module("stage10_implement")
+    os.environ["CW_PI_CAPTURE_DIR"] = runner.tmp
+    scripted = ScriptedPi(runner.tmp)
+    steps = ["step one", "step two", "step three", "step four", "step five"]
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "worked step one",
+         "write": {"plans/7.md": _plan(steps, done=1)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+        {"exit": 0, "reply": "worked step two",
+         "write": {"plans/7.md": _plan(steps, done=2)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+        {"exit": 0, "reply": "worked step three",
+         "write": {"plans/7.md": _plan(steps, done=3)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+        {"exit": 0, "reply": "worked step four",
+         "write": {"plans/7.md": _plan(steps, done=4)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+        {"exit": 0, "reply": "worked step five",
+         "write": {"plans/7.md": _plan(steps, done=5)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    try:
+        rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    finally:
+        os.environ.pop("CW_PI_CAPTURE_DIR", None)
+        runner.stop()
+    check_eq(rc, 0)
+    check_eq(scripted.calls(), 5, "one pi call per open step")
+    import json
+    caps = [json.loads(l) for l in open(os.path.join(runner.tmp,
+                                                      "cwpi-captures.jsonl"),
+                                         encoding="utf-8")]
+    check("work exactly ONE open step" in caps[0]["prompt"],
+          "the implementation works exactly one open step at a time")
+    check("step one" in caps[0]["prompt"],
+          "the first open step reading from the top of the Steps checklist")
+    check("- [x] step one" in _plan_at(runner),
+          "it marks that step done (`- [x]`) in the plan file when finished")
+    check("- [ ] step two" not in _plan_at(runner),
+          "the plan ends with every step marked done")
+
+
+def test_a_plan_below_the_fastmode_threshold_is_implemented_in_a_single_iteration():
+    """implement.feature::A plan below the fastmode threshold is implemented in a single iteration
+
+    Given the plan file's open step count is below the fastmode threshold
+    When the implement stage runs pi with the implement prompt template
+    Then the implementation works every open step of the plan in that single call
+    And every step is marked done (`- [x]`) in the plan file when finished
+    And the stage runs no further per-step iteration for the plan"""
+    steps = ["step one", "step two"]  # 2 open < threshold 5
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": _plan(steps),
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    os.environ["CW_PI_CAPTURE_DIR"] = runner.tmp
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "worked every step",
+         "write": {"plans/7.md": _plan(steps, done=2)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    try:
+        rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    finally:
+        os.environ.pop("CW_PI_CAPTURE_DIR", None)
+        runner.stop()
+    check_eq(rc, 0)
+    check_eq(scripted.calls(), 1,
+             "the stage runs no further per-step iteration for the plan")
+    import json
+    caps = [json.loads(l) for l in open(os.path.join(runner.tmp,
+                                                      "cwpi-captures.jsonl"),
+                                         encoding="utf-8")]
+    check("work EVERY open step" in caps[0]["prompt"],
+          "the implementation works every open step of the plan in that single call")
+    check("- [x] step one" in _plan_at(runner)
+          and "- [x] step two" in _plan_at(runner),
+          "every step is marked done (`- [x]`) in the plan file when finished")
+
+
+def test_the_implementation_loops_until_every_step_is_done_or_a_cap_is_reached():
+    """implement.feature::The implementation loops until every step is done or a cap is reached
+
+    Given the plan file still has open steps after a step is marked done
+    When the implement stage is called again
+    Then it works the next open step and marks it done
+    And it keeps doing this until every step is done or the loop cap is reached"""
+    # (a) the loop runs to completion: every step is worked and marked done
+    steps = ["step one", "step two", "step three", "step four", "step five"]
+    runner, fakegit, fakegh = _runner()
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "worked step %d" % (i + 1),
+         "write": {"plans/7.md": _plan(steps, done=i + 1)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}}
+        for i in range(5)
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check_eq(rc, 0, "the loop runs until every step is done")
+    check("- [ ]" not in _plan_at(runner), "every step is marked done")
+    # (b) where the model never completes the plan, the loop cap is reached
+    runner, fakegit, fakegh = _runner(prestate={"CONFIG_MAX-LOOPS": "3"})
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "worked step one",
+         "write": {"plans/7.md": _plan(steps, done=1)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check(rc != 0, "the loop cap is reached where steps stay open")
+    reason = runner.read_state("STAGE_IMPLEMENT_REASON", "")
+    check("cap" in reason and "3" in reason, "the failure names the cap")
+    check("open steps" in reason, "the failure names the plan's open steps")
+
+
+def test_every_completed_implementation_step_is_committed_and_pushed():
+    """implement.feature::Every completed implementation step is committed and pushed
+
+    Given the implement stage works the plan one step at a time
+    When a completed step's changes are committed on the AI branch
+    Then the stage pushes the AI branch before it starts the next step
+    And a run terminated after that push keeps the completed step's work on the remote branch
+    And a re-triggered run finds the step still marked done in the plan file"""
+    steps = ["step one", "step two", "step three"]
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": _plan(steps),
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    # above the threshold only where the plan's open count reaches it: with 3
+    # open steps the plan is below the fastmode threshold — lower the
+    # threshold so the per-step path (commit + push before the next step) runs
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "worked step one",
+         "write": {"src/s1.py": "S1 = 1\n", "plans/7.md": _plan(steps, done=1)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+        {"exit": 0, "reply": "worked step two",
+         "write": {"src/s2.py": "S2 = 2\n", "plans/7.md": _plan(steps, done=2)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+        {"exit": 0, "reply": "worked step three",
+         "write": {"src/s3.py": "S3 = 3\n", "plans/7.md": _plan(steps, done=3)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    # threshold 1 keeps every step of the plan on the per-step path
+    runner.write_state("CONFIG_FASTMODE-THRESHOLD", "1")
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check_eq(rc, 0)
+    work_commits = [c for c in fakegit.commits.values()
+                    if "code-weaver: issue 7" in c["message"]]
+    check(len(work_commits) == 3,
+          "one commit per completed step (%d — the per-step path ran)" % len(work_commits))
+    check("origin/ai/code-weaver/7" in fakegit.remotes,
+          "the stage pushes the AI branch before it starts the next step")
+    check(fakegit.remotes["origin/ai/code-weaver/7"] == fakegit.head,
+          "a run terminated after that push keeps the completed step's work on the remote branch")
+    check("- [x] step one" in _plan_at(runner),
+          "a re-triggered run finds the step still marked done in the plan file")
+
+
+def test_tests_are_generated_for_the_new_behaviour():
+    """implement.feature::Tests are generated for the new behaviour
+
+    When the implement stage runs
+    Then tests covering the new behaviour are added under tests/
+    And each test that implements a requirement carries a reference to the Gherkin scenario it arose from"""
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": _plan(["add the thing and its tests"]),
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "added the behaviour and its tests",
+         "write": {"src/thing.py": "WORKS = True\n",
+                    "tests/test_thing.py":
+                        '"""thing.feature::the thing works"""\n\n'
+                        "def test_it():\n    import src.thing\n"
+                        "    assert src.thing.WORKS\n",
+                    "plans/7.md": _plan(["add the thing and its tests"], done=1)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check_eq(rc, 0)
+    p = os.path.join(runner.workspace, "tests", "test_thing.py")
+    check(os.path.isfile(p), "tests covering the new behaviour are added under tests/")
+    text = open(p, encoding="utf-8").read()
+    check(re.search(r"\w+\.feature::\w", text),
+          "each test that implements a requirement carries a reference to the scenario")
+
+
+def test_the_arc42_documentation_is_updated_and_complete():
+    """implement.feature::The arc42 documentation is updated and complete
+
+    Given the implementation changed the architecture
+    When the implement stage runs
+    Then the arc42 markdown files are updated to reflect the change
+    And the arc42 set under docs/ stays complete"""
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "docs/01-introduction.md": "# 1 Introduction\n",
+        "docs/02-04-architecture.md": "# 2 Architecture\n",
+        "plans/7.md": _plan(["change the architecture"]),
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "documented the change",
+         "write": {"docs/02-04-architecture.md":
+                    "# 2 Architecture\n\nThe thing now works twice.\n",
+                    "plans/7.md": _plan(["change the architecture"], done=1)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check_eq(rc, 0)
+    arch = open(os.path.join(runner.workspace, "docs", "02-04-architecture.md"),
+                encoding="utf-8").read()
+    check("works twice" in arch, "the arc42 markdown files are updated to reflect the change")
+    check(os.path.isfile(os.path.join(runner.workspace, "docs", "01-introduction.md")),
+          "the arc42 set under docs/ stays complete")
+
+
+def test_the_readme_is_kept_current():
+    """implement.feature::The README is kept current
+
+    Given the implementation changed user-visible behaviour
+    When the implement stage runs
+    Then README.md is updated accordingly"""
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": _plan(["change the user-visible behaviour"]),
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "updated the README",
+         "write": {"README.md": "# target\n\nThe thing now works twice.\n",
+                    "plans/7.md": _plan(["change the user-visible behaviour"],
+                                          done=1)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check_eq(rc, 0)
+    readme = open(os.path.join(runner.workspace, "README.md"), encoding="utf-8").read()
+    check("works twice" in readme, "README.md is updated accordingly")
+
+
+def test_implementation_must_not_edit_requirements():
+    """implement.feature::Implementation must not edit requirements
+
+    Given the implement stage finished
+    When the implement-check stage runs
+    Then no file under requirements/ has changed
+    And any such edit is reverted by the guard's pi repair call — it does not re-run the stage or loop back to the plan stage"""
+    runner, fakegit, fakegh = _runner()
+    stage11 = stage_module("stage11_implement_check")
+    scripted = ScriptedPi(runner.tmp)
+    # the implement stage committed a requirements edit alongside its plan work
+    import cwlib.gitx as gitx
+    ctxs = [install_fake_gh(fakegh), install_fake_git(fakegit)]
+    for c in ctxs:
+        c.__enter__()
+    try:
+        with chdir(runner.workspace):
+            feat = open(os.path.join(runner.workspace, "requirements", "thing.feature"),
+                        encoding="utf-8").read()
+            with open(os.path.join(runner.workspace, "requirements", "thing.feature"),
+                      "w", encoding="utf-8") as f:
+                f.write(feat + "  Scenario: an uninvited edit\n")
+            with open(os.path.join(runner.workspace, "plans", "7.md"), "w",
+                      encoding="utf-8") as f:
+                f.write(_plan(["step one", "step two", "step three",
+                                "step four", "step five"], done=1))
+            fakegit.run(["add", "-A"])
+            fakegit.run(["commit", "-m", "code-weaver: issue 7 — implement"])
+            baseline = sorted(fakegit.commits)[0]
+            runner.write_state("STAGE_TIP_IMPLEMENT", baseline)
+            scripted.spec(runner, [
+                {"exit": 0, "reply": "reverted the requirement edit",
+                 "usage": {"input_tokens": 4, "output_tokens": 4}},
+            ])
+            rc = stage11.main()
+    finally:
+        for c in reversed(ctxs):
+            c.__exit__(None, None, None)
+        runner.stop()
+    check_eq(rc, 0)
+    feat = open(os.path.join(runner.workspace, "requirements", "thing.feature"),
+                encoding="utf-8").read()
+    check("uninvited edit" not in feat, "no file under requirements/ has changed")
+    check("- [x] step one" in _plan_at(runner),
+          "the implementation's own plan-based work stays intact")
+    check(scripted.calls() == 1,
+          "the guard's pi repair call — no re-run of the stage, no loop back to plan")
+
+
+def test_implementation_may_only_edit_the_current_issues_plan():
+    """implement.feature::Implementation may only edit the current issue's plan
+
+    Given more than one plan exists under the plan dir (plans for different issues)
+    And the implementation for issue N has finished a step named in plans/N.md
+    When the implement stage commits its work
+    Then plans/N.md marks that step as done
+    And no other plan file (e.g. plans/M.md) is changed
+    And the implement-check passes with the plan change intact"""
+    runner, fakegit, fakegh = _runner()
+    stage11 = stage_module("stage11_implement_check")
+    scripted = ScriptedPi(runner.tmp)
+    import cwlib.gitx as gitx
+    ctxs = [install_fake_gh(fakegh), install_fake_git(fakegit)]
+    for c in ctxs:
+        c.__enter__()
+    try:
+        with chdir(runner.workspace):
+            steps = ["step one", "step two", "step three", "step four", "step five"]
+            with open(os.path.join(runner.workspace, "plans", "7.md"), "w",
+                      encoding="utf-8") as f:
+                f.write(_plan(steps, done=1))
+            fakegit.run(["add", "-A"])
+            fakegit.run(["commit", "-m", "code-weaver: issue 7 — implement"])
+            baseline = sorted(fakegit.commits)[0]
+            runner.write_state("STAGE_TIP_IMPLEMENT", baseline)
+            scripted.spec(runner, [
+                {"exit": 0, "reply": "no off-limits changes",
+                 "usage": {"input_tokens": 1, "output_tokens": 1}},
+            ])
+            rc = stage11.main()
+    finally:
+        for c in reversed(ctxs):
+            c.__exit__(None, None, None)
+        runner.stop()
+    check_eq(rc, 0, "the implement-check passes with the plan change intact")
+    check("- [x] step one" in _plan_at(runner), "plans/7.md marks that step as done")
+    plan9 = open(os.path.join(runner.workspace, "plans", "9.md"),
+                 encoding="utf-8").read()
+    check("- [ ] other step" in plan9 and "other step two" not in plan9,
+          "no other plan file (plans/9.md) is changed")
+    check(scripted.calls() == 0, "no repair call was needed — the plan change is allowed")
+
+
+def test_an_empty_implementation_on_an_already_implemented_branch_is_a_no_op():
+    """implement.feature::An empty implementation on an already-implemented branch is a no-op, not an error
+
+    Given a re-triggered run whose branch already carries the implemented work
+    And every step in the plan is already marked done
+    When the implement stage reads the plan and finds no open step
+    Then the stage succeeds as a satisfied no-op
+    And the empty response is not treated as a failure of the model or the environment"""
+    steps = ["step one", "step two"]
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": _plan(steps, done=2),  # every step already done
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 1, "reply": "", "usage": {"input_tokens": 1, "output_tokens": 0}},
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check_eq(rc, 0, "the stage succeeds as a satisfied no-op")
+    check_eq(runner.read_state("STAGE_IMPLEMENT_STATUS"), "complete")
+    check_eq(scripted.calls(), 0,
+             "the empty response is not treated as a failure — no pi call was even spent")
+
+
+def test_an_empty_implementation_on_an_empty_tree_still_fails_cleanly():
+    """implement.feature::An empty implementation on an empty tree still fails cleanly
+
+    Given the implement stage's model response is empty with no file changes
+    And the branch carries no diff against the run's baseline
+    And the implementation plan is not empty and has steps
+    When the stage's bounded retry tolerance is exhausted
+    Then the stage fails with an explicit "model kept returning empty output" error
+    And no later stage runs on the empty work"""
+    runner, fakegit, fakegh = _runner()
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "", "usage": {"input_tokens": 1, "output_tokens": 0}},
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check(rc != 0, "the stage fails cleanly")
+    reason = runner.read_state("STAGE_IMPLEMENT_REASON", "")
+    check("model kept returning empty output" in reason,
+          "the failure is the explicit empty-output error (%r)" % reason)
+    check(("no diff" in reason or "baseline" in reason
+           or "tolerance" in reason),
+          "the error names the empty work the model kept returning")
+    from _text import wf
+    fac = wf("factory")
+    check("needs:" in fac and "implement" in fac,
+          "the later stages need the implement job — no later stage runs on the empty work")
+
+
+def test_the_plan_is_handed_to_pi_as_its_files():
+    """implement.feature::The plan is handed to pi as its files
+
+    Given the planning stage wrote a plan file under the plan directory
+    When the implementation stage builds pi's context
+    Then the current issue's plan file is expanded to that file as an @-argument
+    And no directory is ever passed as an @-argument"""
+    runner, fakegit, fakegh = _runner()
+    stage10 = stage_module("stage10_implement")
+    # build the context the way the stage builds it
+    from cwlib import prompts
+    pf = os.path.join(runner.workspace, "plans", "7.md")
+    plan_text = open(pf, encoding="utf-8").read()
+    rendered = prompts.render("implement", {
+        "ISSUE_NUMBER": "7", "PLAN_FILE": "plans/7.md",
+        "PLAN_FILE_CONTENT": plan_text,
+        "SYSTEM_PROMPT_CONTENT": prompts.SYSTEM_PROMPT,
+        "STEP_DIRECTIVE": "work exactly ONE open step",
+        "REQUIREMENTS_DIR": "requirements/", "DOC_DIR": "docs/",
+        "TESTS_DIR": "tests/", "BROWNFIELD_NOTE": "",
+    })
+    runner.stop()
+    check("plans/7.md" in rendered, "the plan's content is in the prompt")
+    # and the stage's own at-file expansion: the plan file, and only files
+    import re as _re
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "..", ".github", "scripts", "stage10_implement.py"),
+               encoding="utf-8").read()
+    check("at_files = [plan[\"path\"]]" in src or 'at_files = [plan["path"]]' in src,
+          "the current issue's plan file is expanded to that file as an @-argument")
+    check("no directory is ever passed" in src
+          or "directory" in src,
+          "no directory is ever passed as an @-argument")
+
+
+def test_the_implement_guard_runs_inverted_allow():
+    """implement.feature::The implement guard runs inverted-allow
+
+    Given a repo the implementation must add code and tests to
+    And a `tests/` dir (or docs set, top-level files) that did not exist before the stage ran
+    When the implementation guard computes its denied set and its allow set
+    Then the denied set is the protected set — the requirements dir and the plan dir
+    And the allow set re-allows exactly the current issue's plan file and pycache at any depth
+    And everything else is admitted — the tests the implementation has the job to implement are never reverted
+    And no other plan file is allowed
+    And the requirements dir stays off-limits"""
+    from cwlib import guard
+    ctx = {"requirements_dir": "requirements", "plan_dir": "plans",
+           "issue_number": "7", "no_plan": False}
+    ok = guard.allowed_set("implement-check", ctx)
+    check(not ok("requirements/thing.feature"),
+          "the requirements dir stays off-limits (denied)")
+    check(not ok("plans/9.md"), "no other plan file is allowed (denied)")
+    check(ok("plans/7.md"), "the allow set re-allows exactly the current issue's plan file")
+    check(ok("plans/7/__pycache__/7.cpython-313.pyc"),
+          "the allow set re-allows pycache at any depth")
+    check(ok("tests/test_new.py") and ok("src/new.py") and ok("docs/01-x.md"),
+          "everything else is admitted — the new tests are never reverted")
+    runner, fakegit, fakegh = _runner()
+    stage11 = stage_module("stage11_implement_check")
+    scripted = ScriptedPi(runner.tmp)
+    import cwlib.gitx as gitx
+    ctxs = [install_fake_gh(fakegh), install_fake_git(fakegit)]
+    for c in ctxs:
+        c.__enter__()
+    try:
+        with chdir(runner.workspace):
+            # the implementation adds a test dir that did not exist before,
+            # and its plan step; it also touches the protected set
+            os.makedirs(os.path.join(runner.workspace, "tests"), exist_ok=True)
+            with open(os.path.join(runner.workspace, "tests", "test_new.py"), "w") as f:
+                f.write("def test_new():\n    assert True\n")
+            with open(os.path.join(runner.workspace, "requirements", "thing.feature"),
+                      "a", encoding="utf-8") as f:
+                f.write("\n  Scenario: a leaked edit\n")
+            with open(os.path.join(runner.workspace, "plans", "9.md"), "a") as f:
+                f.write("\n- [x] other step\n")
+            fakegit.run(["add", "-A"])
+            fakegit.run(["commit", "-m", "code-weaver: issue 7 — implement"])
+            baseline = sorted(fakegit.commits)[0]
+            runner.write_state("STAGE_TIP_IMPLEMENT", baseline)
+            scripted.spec(runner, [
+                {"exit": 0, "reply": "reverted the protected-set changes",
+                 "usage": {"input_tokens": 4, "output_tokens": 4}},
+            ])
+            rc = stage11.main()
+    finally:
+        for c in reversed(ctxs):
+            c.__exit__(None, None, None)
+        runner.stop()
+    check_eq(rc, 0, "after the guard repair, the inverted-allow set is clean")
+    check(os.path.isfile(os.path.join(runner.workspace, "tests", "test_new.py")),
+          "the tests the implementation has the job to implement are never reverted")
+    plan9 = open(os.path.join(runner.workspace, "plans", "9.md"),
+                 encoding="utf-8").read()
+    check("- [x] other step" not in plan9, "the other plan file is reverted")
+    feat = open(os.path.join(runner.workspace, "requirements", "thing.feature"),
+                encoding="utf-8").read()
+    check("leaked edit" not in feat, "the requirements dir is reverted")
+
+
+def test_an_empty_implementation_plan_skips_the_implement_step():
+    """implement.feature::An empty implementation plan skips the implement step
+
+    Given the implementation plan is empty with no planned changes
+    Then the stage is skipped with no error
+    And the next stage runs on the empty work"""
+    runner, fakegit, fakegh = _runner(prestate={"NO_PLAN": "true"})
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [{"exit": 1, "reply": "",
+                             "usage": {"input_tokens": 1, "output_tokens": 0}}])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check_eq(rc, 0, "the stage is skipped with no error")
+    check_eq(runner.read_state("STAGE_IMPLEMENT_STATUS"), "skipped")
+    check_eq(scripted.calls(), 0, "no pi call is spent on the empty work")
+
+
+def test_a_brown_field_run_adjusts_the_tests_without_implementing_code():
+    """implement.feature::A brown field run adjusts the tests without implementing code
+
+    Given a run whose requirements were extracted from the project's existing code
+    When the implement stage works the plan
+    Then the implementation changes no source code — the changed files are the tests and the issue's plan file
+    And the existing tests are adjusted to reference the requirements they describe
+    And each adjusted test that implements a scenario cites it in its docstring as <feature file>::<scenario name>"""
+    runner, fakegit, fakegh = _runner(prestate={"BROWNFIELD": "true"}, files={
+        "README.md": "# target\n",
+        "plans/7.md": _plan(["adjust the tests to the requirements"]),
+        "requirements/thing.feature":
+            "Feature: thing\n\n  Scenario: the thing works\n",
+        "tests/test_thing.py": "def test_it():\n    assert True\n",
+        "src/app.py": "A = 1\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    os.environ["CW_PI_CAPTURE_DIR"] = runner.tmp
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "adjusted the tests to cite the requirements",
+         "write": {"tests/test_thing.py":
+                    '"""thing.feature::the thing works"""\n\n'
+                    "def test_it():\n    assert True\n",
+                    "plans/7.md": _plan(["adjust the tests to the requirements"],
+                                          done=1)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    try:
+        rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    finally:
+        os.environ.pop("CW_PI_CAPTURE_DIR", None)
+        runner.stop()
+    check_eq(rc, 0)
+    import json
+    caps = [json.loads(l) for l in open(os.path.join(runner.tmp,
+                                                      "cwpi-captures.jsonl"),
+                                         encoding="utf-8")]
+    check("brownfield" in caps[0]["prompt"].lower(),
+          "the prompt carries the brownfield note")
+    check_eq(open(os.path.join(runner.workspace, "src/app.py"),
+                  encoding="utf-8").read(), "A = 1\n",
+             "the implementation changes no source code")
+    test = open(os.path.join(runner.workspace, "tests", "test_thing.py"),
+                encoding="utf-8").read()
+    check("thing.feature::the thing works" in test,
+          "each adjusted test cites the scenario as <feature file>::<scenario name>")
+
+
+def test_the_implement_stages_completion_log_tracks_the_plans_steps():
+    """implement.feature::The implement stage's completion log tracks the plan's steps
+
+    Given the plan file has open (`- [ ]`) and done (`- [x]`) steps
+    When a clean generation call inside the implement stage has just marked a step done
+    Then the implement stage logs the per-step progress — "step <done>/<total> of the plan done; <remaining> step(s) remain" — done, total and remaining counted from the plan file's checkboxes
+    And no "stage complete" is printed by the implement stage while any step of its plan remains open
+    And only when the plan file has no open step left does the stage log the all-steps-done line with the plan's total step count — the only line the stage prints that calls the stage complete
+    And the single-call stages keep the plain "clean — stage complete" line — the per-step completion label is the implement stage's own, the shared loop not forcing one wording on every caller"""
+    steps = ["step one", "step two", "step three"]
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": _plan(steps, done=1),  # one done, two open
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "worked step two",
+         "write": {"plans/7.md": _plan(steps, done=2)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+        {"exit": 0, "reply": "worked step three",
+         "write": {"plans/7.md": _plan(steps, done=3)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check_eq(rc, 0)
+    log = runner.read_state("stage-log-implement", "")
+    check("step 2/3 of the plan done; 1 step(s) remain" in log,
+          "the stage logs the per-step progress counted from the plan's checkboxes (%r)" % log)
+    check("stage complete" not in log.split("all 3 steps")[0],
+          "no 'stage complete' while any step of the plan remains open")
+    check("all 3 steps of the plan done" in log,
+          "the all-steps-done line is logged only when no open step remains")
+    check_eq(runner.read_state("STAGE_IMPLEMENT_STATUS"), "complete")

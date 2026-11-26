@@ -99,6 +99,7 @@ Feature: Implementation
   Scenario: An empty implementation on an empty tree still fails cleanly
     Given the implement stage's model response is empty with no file changes
     And the branch carries no diff against the run's baseline
+    And the implementation plan is not empty and has steps
     When the stage's bounded retry tolerance is exhausted
     Then the stage fails with an explicit "model kept returning empty output" error
     And no later stage runs on the empty work
@@ -118,6 +119,12 @@ Feature: Implementation
     And everything else is admitted — the tests the implementation has the job to implement are never reverted
     And no other plan file is allowed
     And the requirements dir stays off-limits
+
+  @implement
+  Scenario: An empty implementation plan skips the implement step
+    Given the implementation plan is empty with no planned changes        
+    Then the stage is skipped with no error
+    And the next stage runs on the empty work
 
   @implement @brownfield
   Scenario: A brown field run adjusts the tests without implementing code

@@ -1,79 +1,45 @@
 name: code-weaver
+
+# The dogfood consumer: this repo is the factory project itself, so a run
+# triggered in it checks and works the code of the repo it was triggered in
+# (the checkout is the triggered repo, never a clone of the factory repo).
+#
+# The trigger is labeled only: opening or editing issues no longer fires the
+# workflow — only a label addition (and a manual dispatch) does. The README's
+# "Consume it (by ref)" example declares this same single event type.
+#
+# The consumer workflow pins the public release line — a version tag of the
+# MelvinKl line, the same shape its external targets use: the dogfood
+# exercises exactly the published version the external targets get, so a
+# broken release breaks the dogfood visibly. The pin selects the machinery —
+# the workflow file and the runtime tree of that ref's commit — never the
+# code a run works. The (legacy) factory-ref input is left undeclared: the
+# trigger's resolve-the-called-version step parses this file for the ref.
+#
+# An upgrade is a ref bump: the target repo's own workflow file is the only
+# file that changes, and the next factory run uses the new version.
+
 on:
-  issues:            # only a label addition starts a run — opening or editing no longer fires it
-    types: [labeled]
+  issues:
+    types:
+      - labeled
   workflow_dispatch:
     inputs:
-      issue_number: { description: Issue to process, type: string, required: false }
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+      issue-number:
+        description: The issue to work (for manual dispatches)
+        required: false
+        type: string
+
 jobs:
   factory:
-    # a reusable-workflow job may only carry `uses`/`with`/`secrets` — a
-    # `runs-on:` here makes the file schema-invalid. The runner is chosen
-    # through the factory's `runner` input instead (every factory job runs on
-    # it; pi is not a pre-requisite of its environment — stage 2 installs
-    # and configures pi for the run).
-    # This repo IS the factory project — and its consumer workflow uses
-    # the same shape as its external targets: it pins the PUBLIC release
-    # line — uses: MelvinKl/code-weaver/.github/workflows/factory.yml at
-    # a version tag. The dogfood thereby exercises exactly the published
-    # version the external targets get — a broken release breaks the
-    # dogfood visibly. A run triggered here still checks out and works
-    # the code of the repo it was triggered in — the pin selects the
-    # machinery (the workflow file and its runtime tree as one published
-    # version), never the code: each stage job materialises the runtime
-    # tree of the pinned version — the tagged version's tree, kept
-    # consistent with the file by the release flow's publication gate —
-    # and runs its stage steps from that copy (the first job fetches the
-    # called version's tree from the factory repo at the ref that
-    # selected the file — the consumer's uses: line stays the only pin,
-    # and the (legacy) factory-ref input stays undeclared, no stage
-    # reading a relayed ref; requirements/reuse-by-ref.feature, "a run
-    # triggered in the factory's own repo works on that repo's code").
-    # Bumping the tag number is the dogfood's upgrade — one tag is one
-    # complete version, and the release flow's one-tag-per-commit guard
-    # keeps the series one commit per number. A bump like this one
-    # changes only this file, so the release flow's changed-files check
-    # — run pre-publish, and again inside the publish step over the
-    # committed tree, because a run's push metadata is not a contract
-    # — skips it: no number is spent on a version this file does not
-    # belong to.
-    uses: MelvinKl/code-weaver/.github/workflows/factory.yml@40
+    name: code-weaver factory
+    uses: MelvinKl/code-weaver/.github/workflows/factory.yml@50
     with:
-      max-loops: 25
-      issue-number: ${{ github.event.issue.number || inputs.issue_number }}
-      ai-requirements-label: ai-requirements
-      target-branch: main
-      llm-model: Qwen3.8  # which configured model — the one adjustable LLM setting
-      runner: code-weaver   # runner label the stage jobs run on (pi is installed &
-      # configured for the run by stage 2). The runner must sit on the
-      # dogfood's network: stage 2's smoke check probes the run's LLM
-      # backend, and the dogfood's harness points at a backend on the
-      # private LAN — a hosted cloud runner cannot address it (run #158:
-      # the stage installed and resolved its pi on a pristine hosted
-      # runner, then failed on "backend unreachable: http://192.168.5.202
-      # :8080/v1" — the stage machinery is runner-agnostic, the backend
-      # is not). The self-hosted runner (build 2.338.0) in turn has a
-      # workflow-parser that drops one of the factory's ten jobs on the
-      # current file (runs #155/#156 — the verbatim file parses to ten
-      # jobs under standard YAML engines and on a latest hosted runner,
-      # and every file-side cut bisected clean: the defect is the
-      # runner build's parser — issue #117). The
-      # dogfood re-runs on this label once that runner is upgraded; a
-      # run its ceiling kills resumes cleanly on re-trigger — the branch
-      # persists.
+      issue-number: ${{ github.event.issue.number || inputs['issue-number'] }}
+      label: code-weaver
     secrets:
-      GH_TOKEN: ${{ secrets.GH_TOKEN }}   # repo-scoped; never a plain input
-      # the run's pi harness providers — optional: an unset entry arrives
-      # empty and stage 2 treats it as an absent provider (a named repo
-      # file is no longer a provider of any harness element — this
-      # dogfood's own runs take their harness solely from the repo-level
-      # GitHub variables set on this repo: runtime variables, never tree
-      # files); never a plain input
-      PI_MODELS: ${{ vars.PI_MODELS }}
-      PI_SETTINGS: ${{ vars.PI_SETTINGS }}
-      PI_MCP: ${{ vars.PI_MCP }}
-      EXTENSION_ENV: ${{ vars.EXTENSION_ENV }}
+      GH_TOKEN: ${{ secrets.GH_TOKEN }}
+      CW_MODELS: ${{ secrets.CW_MODELS }}
+      CW_SETTINGS: ${{ secrets.CW_SETTINGS }}
+      CW_MCP: ${{ secrets.CW_MCP }}
+      CW_EXT_ENV: ${{ secrets.CW_EXT_ENV }}

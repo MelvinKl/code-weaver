@@ -72,6 +72,13 @@ Feature: Planning
     Then only plans/N.md has changed
     And any other change is reverted and the plan stage re-runs
 
+  @plan
+  Scenario: The plan may return omit creating a plan file when there is nothing to do
+    Given the requirements are already fullfilled by the current code-base
+    When the plan-check stage runs
+    Then no plans/N.md file is created
+    And the next stage is triggered
+
   @plan @brownfield
   Scenario: A brown field plan scopes its steps to the test references
     Given a run whose requirements were extracted from the project's existing code

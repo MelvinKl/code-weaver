@@ -18,7 +18,7 @@ Feature: The setup-pi stage installs and configures pi for the run
   Scenario: The setup stage installs pi for the run
     Given a GitHub Actions runner environment
     When the setup stage runs for a run
-    Then the stage installs pi for this workflow run
+    Then the stage installs the latest version of pi for this workflow run
     And every later pi invocation in the run uses that installed copy
     And a runner whose PATH does not carry the agent directory gets it extended for the run, so the installed copy resolves on any runner
 
@@ -127,7 +127,7 @@ Feature: The setup-pi stage installs and configures pi for the run
 
   @setup
   Scenario: The run's commits carry the author identity the extension's environment provides
-    Given the run's provider for the extension's environment carries GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL
+    Given the run's provider carries GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL
     When the run commits its stage work on the AI branch
     Then the commits carry the provided name and email as their author identity
     And where the provider is empty or absent, the factory writes no identity of its own — the run's commit identity is whatever the runner's own git configuration provides
@@ -146,12 +146,6 @@ Feature: The setup-pi stage installs and configures pi for the run
     Then they list the providers — the GitHub secrets for the model configuration, the additional packages, the MCP configuration and the extension's environment variables, all set by env vars
     And they state a named repo file is no longer a provider of any harness element
     And they state an empty or absent settings provider leaves pi without additional packages
-
-  @setup
-  Scenario: The .pi directory is removed from the factory repo
-    Given the code-weaver repo's committed tree
-    Then the tree contains no .pi directory
-    And no file of the run's pi harness (a models file, a settings file, an mcp file, an extension) is committed in the repo
 
   @setup
   Scenario: The run's pi configuration is set by environment variables

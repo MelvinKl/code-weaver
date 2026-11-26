@@ -9,8 +9,8 @@ Feature: Configuration surface
 
   @config
   Scenario: The trigger label is configurable
-    Given the default AI_REQUIREMENTS_LABEL is "ai-requirements"
-    When a target sets AI_REQUIREMENTS_LABEL to another value
+    Given the default LABEL is "code-weaver"
+    When a target sets LABEL to another value
     Then the factory triggers on the target's value instead
 
   @config
@@ -20,16 +20,33 @@ Feature: Configuration surface
     Then the PR is opened against develop
 
   @config
+  Scenario: The target branch is configurable
+    Given the default TARGET_BRANCH is "main"
+    When a target sets TARGET_BRANCH to "develop"
+    Then the PR is opened against develop
+
+  @config
+  Scenario: The git author is configurable
+    Given the GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL are set 
+    Then all git actions use those values (pi invocations and deterministic invocations through helper functions)
+
+  
+  @config
+  Scenario: Additional env vars are configurable
+    Given the EXTENSION_ENV are set with .env type format
+    Then all cli calls set the env vars
+
+  @config
   Scenario: The artefact directories are configurable
     Given the defaults are REQUIREMENTS_DIR requirements/, PLAN_DIR plans/ and DOC_DIR docs/
     When a target overrides any of them
     Then the factory reads and writes under the overridden paths
-    And the guard-rail allowed sets follow the overridden paths
+    And the guard-rail allowed sets follow the overridden paths as well as the prompts.
 
   @config
   Scenario: Which configured model is used is adjustable
     Given the run's provided model configuration lists several models
-    And the default LLM_MODEL is "Ornith-1.5-35B-A3B"
+    And the default LLM_MODEL is "Qwen3.8"
     When a target sets LLM_MODEL to another already-configured model
     Then every pi invocation in the pipeline uses that model
     And the backend configuration itself is unchanged
@@ -43,13 +60,13 @@ Feature: Configuration surface
 
   @config
   Scenario: The loop caps are configurable
-    Given the default is MAX_LOOPS 5
+    Given the default is MAX_LOOPS 25
     When a target lowers or raises it
     Then every bounded loop in the pipeline uses the target's values
 
   @config
   Scenario: A loop cap of 0 means no cap
-    Given the default is MAX_LOOPS 5
+    Given the default is MAX_LOOPS 25
     When a target sets MAX_LOOPS to 0
     Then the guard repair, review-fix and gate-fix loops run without a loop-count limit
     And the resolved configuration records the removed caps
@@ -124,12 +141,6 @@ Feature: Configuration surface
     When the target repo wires them
     Then the token and the harness providers pass via the reusable workflow's secrets block
     And no secret value appears in with inputs or committed files
-
-  @config
-  Scenario: The bug label is configurable
-    Given the default bug label is "bug"
-    When a target sets the bug label to another value
-    Then a run for an issue that carries the trigger label and that value skips the requirements extraction
 
   @config
   Scenario: Project files are referenced by path, not injected into the pi call

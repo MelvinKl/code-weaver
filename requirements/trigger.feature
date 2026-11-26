@@ -9,19 +9,19 @@ Feature: Factory trigger
   Background:
     Given the target repo has installed the code-weaver workflow
     And the workflow references the factory as a reusable workflow
-    And the factory is configured with the default label "ai-requirements"
+    And the factory is configured with the default label "code-weaver"
 
   @trigger
   Scenario: An opened issue starts the factory once the label is added
     Given an issue is opened in the target repo
-    When the label "ai-requirements" is added to the issue
+    When the label "code-weaver" is added to the issue
     Then the factory workflow runs
     And the factory records the issue number and the issue body
 
   @trigger
   Scenario: Editing an issue to add the label starts the factory
-    Given an existing issue without the label "ai-requirements"
-    When the label "ai-requirements" is added to the issue
+    Given an existing issue without the label "code-weaver"
+    When the label "code-weaver" is added to the issue
     Then the factory workflow runs for that issue
 
   @trigger
@@ -68,7 +68,7 @@ Feature: Factory trigger
 
   @trigger
   Scenario: The trigger records whether the issue carries the bug label
-    Given the factory is configured with the trigger label "ai-requirements" and a bug label "bug"
+    Given the factory is configured with the trigger label "code-weaver" and a bug label "bug"
     When the trigger stage records a run for an issue that carries both labels
     Then the run's recorded state carries that the issue is a bug issue
     And every later stage job receives that state through the trigger's artifact
@@ -81,3 +81,11 @@ Feature: Factory trigger
     And the flag rides the trigger's artefact to every later stage job
     And the per-job Read trigger state relay exports the flag into the job's environment like the other trigger-state keys
     And no value of the provider appears in the recorded state — the workflow's text carries the secret's expression, never its content
+
+  @trigger
+  Scenario: The trigger records whether the run is a brownfield run
+    Given the trigger's checkout is the target repo as it stands before the run's first stage
+    When the trigger stage records the run's state
+    Then the recorded state carries that the run is a brownfield run where the target's requirements dir is absent — a first-time run whose extraction derives the full requirement set from the project's existing code
+    And the recorded state carries that the run is not a brownfield run where the target's requirements dir is present — the run works the issue's delta against the existing requirements
+    And the flag rides the trigger's artefact to the plan and the implement stages, which read it to scope the brownfield run

@@ -53,6 +53,14 @@ Feature: Requirement extraction
     And the factory reports "no delta requirements" and stops cleanly
 
   @extraction
+  Scenario: An issue body with already existing requirements does not produce invented requirements
+    Given the requiremetns in the issue body are already present
+    And the target project has a requirements directory
+    When the extraction stage runs
+    Then no requirement file is written
+    And the factory reports "no delta requirements" and stops cleanly
+
+  @extraction
   Scenario: Re-running extraction on unchanged input is idempotent
     Given the extraction stage already wrote the requirements for an issue
     When the extraction stage runs again for the same issue
@@ -123,21 +131,6 @@ Feature: Requirement extraction
     And the requirements are written as .feature files that create the requirements directory
 
   @extraction
-  Scenario: A bug-labelled run skips the extraction stage
-    Given the issue carries the trigger label and the bug label
-    When the run reaches the extraction stage
-    Then the extraction stage does not run its derivation — no pi call is made for it
-    And no requirement file is written
-    And the requirement check passes with no requirement file changed
-    And the run proceeds to the update stage and then to the planning stage
-
-  @extraction
-  Scenario: A run for an issue without the bug label extracts as usual
-    Given the issue carries the trigger label but not the bug label
-    When the run reaches the extraction stage
-    Then the extraction stage runs unchanged
-    And the run's later stages are unaffected by the bug jump's presence
-
   Scenario: The extraction prompt keeps the oracle delta-sized and deduplicated
     Given the extraction stage assembles the pi call for the derivation
     When the call's instructions are read
