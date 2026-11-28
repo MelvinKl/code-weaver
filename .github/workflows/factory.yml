@@ -88,6 +88,12 @@ on:
         description: The target-declared step that installs the project's dependencies
         default: ""
         type: string
+      runner:
+        description: The runner every stage job runs on — the default is the
+          GitHub-hosted image; a consumer whose backend lives on a private
+          network declares the self-hosted runner label that serves it
+        default: "ubuntu-latest"
+        type: string
     secrets:
       GH_TOKEN:
         required: true
@@ -132,7 +138,7 @@ env:
 jobs:
   trigger:
     name: 1 — trigger
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 480
     outputs:
       ai-branch: ${{ steps.relay.outputs.ai-branch }}
@@ -263,7 +269,7 @@ jobs:
 
   setup-pi:
     name: 2 — setup-pi
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 480
     needs: trigger
     # A succeeded-but-idle trigger (no issue resolved) must not start the
@@ -349,7 +355,7 @@ jobs:
 
   extract:
     name: 3 — requirement-extraction
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: ${{ fromJSON(inputs.job-timeout) }}
     needs: setup-pi
     if: needs.setup-pi.result == 'success'
@@ -423,7 +429,7 @@ jobs:
 
   extract-check:
     name: 4 — requirement-check (guard)
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 480
     needs: extract
     if: needs.extract.result == 'success'
@@ -497,7 +503,7 @@ jobs:
 
   update:
     name: 5 — update
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: ${{ fromJSON(inputs.job-timeout) }}
     needs: extract-check
     if: needs.extract-check.result == 'success'
@@ -571,7 +577,7 @@ jobs:
 
   update-check:
     name: 6 — update-check (guard)
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 480
     needs: update
     if: needs.update.result == 'success'
@@ -645,7 +651,7 @@ jobs:
 
   plan:
     name: 7 — plan
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: ${{ fromJSON(inputs.job-timeout) }}
     needs: update-check
     if: needs.update-check.result == 'success'
@@ -719,7 +725,7 @@ jobs:
 
   plan-check:
     name: 8 — plan-check (guard)
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 480
     needs: plan
     if: needs.plan.result == 'success'
@@ -793,7 +799,7 @@ jobs:
 
   dependency-upgrade:
     name: 9 — dependency-upgrade
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 480
     needs: plan-check
     if: needs.plan-check.result == 'success'
@@ -867,7 +873,7 @@ jobs:
 
   implement:
     name: 10 — implement
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: ${{ fromJSON(inputs.job-timeout) }}
     needs: dependency-upgrade
     if: needs.dependency-upgrade.result == 'success'
@@ -941,7 +947,7 @@ jobs:
 
   implement-check:
     name: 11 — implement-check (guard)
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 480
     needs: implement
     if: needs.implement.result == 'success'
@@ -1015,7 +1021,7 @@ jobs:
 
   test-review:
     name: 12 — test-and-review
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: ${{ fromJSON(inputs.job-timeout) }}
     needs: implement-check
     if: needs.implement-check.result == 'success'
@@ -1089,7 +1095,7 @@ jobs:
 
   pr-open:
     name: 13 — pr-open
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 480
     needs: test-review
     if: needs.test-review.result == 'success'
@@ -1163,7 +1169,7 @@ jobs:
 
   pr-gates:
     name: 14 — pr-gates
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 480
     needs: pr-open
     if: needs.pr-open.result == 'success'
@@ -1237,7 +1243,7 @@ jobs:
 
   report:
     name: 15 — report
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 480
     needs: [trigger, setup-pi, extract, extract-check, update, update-check, plan, plan-check, dependency-upgrade, implement, implement-check, test-review, pr-open, pr-gates]
     if: always()
