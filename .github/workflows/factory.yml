@@ -272,6 +272,10 @@ jobs:
     if: needs.trigger.result == 'success' && needs.trigger.outputs.trigger-status == 'complete'
     env:
       GH_TOKEN: ${{ secrets.GH_TOKEN }}
+      CW_MODELS: ${{ secrets.CW_MODELS }}
+      CW_SETTINGS: ${{ secrets.CW_SETTINGS }}
+      CW_MCP: ${{ secrets.CW_MCP }}
+      CW_EXT_ENV: ${{ secrets.CW_EXT_ENV }}
     steps:
       - name: Restore the run's state and runtime tree (before checkout)
         shell: bash
