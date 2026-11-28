@@ -33,7 +33,7 @@ on:
 jobs:
   factory:
     name: code-weaver factory
-    uses: MelvinKl/code-weaver/.github/workflows/factory.yml@52
+    uses: MelvinKl/code-weaver/.github/workflows/factory.yml@54
     with:
       issue-number: ${{ github.event.issue.number || inputs['issue-number'] }}
       label: code-weaver
