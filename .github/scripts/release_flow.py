@@ -23,7 +23,13 @@ tag to pick up a factory change. The release flow:
   the branch since the range base — the predecessor release, or the first
   commit where the release has no predecessor — each row carrying the
   commit's title, its author, its hash and its datetime; the table is never
-  empty for a release that publishes changes.
+  empty for a release that publishes changes;
+- pushes the new tag to the public mirror the dogfood's consumer workflow
+  pins — before the private tag or the GitHub release publishes — and fails
+  loudly if the push fails: the consumer pins the mirror line, so a mirror
+  push that fails would otherwise publish a release whose public line is
+  missing the tag, and every consumer's run would then fail with a workflow
+  file issue (the zero-jobs failure).
 """
 import json
 import os
@@ -49,6 +55,28 @@ def git(args):
     return subprocess.run(["git"] + list(args), stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, check=True
                           ).stdout.decode("utf-8", "replace")
+
+
+def _push_mirror_branch(mirror, nxt):
+    """Push the branch whose HEAD is the new tag's commit to the public
+    mirror: a tag ref cannot be created for a commit the mirror never
+    received (the API answers "Object does not exist"). The mirror carries
+    the factory's commits, not only the tags the dogfood pins. Fails loudly
+    so a release's public line can never silently miss the tag."""
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
+    url = "https://x-access-token:%s@github.com/%s.git" % (token, mirror)
+    try:
+        subprocess.run(["git", "push", url, "HEAD:main"],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       timeout=600, check=True)
+    except (OSError, subprocess.SubprocessError,
+            subprocess.CalledProcessError) as e:
+        raise SystemExit("the new tag %d could not be pushed to the "
+                         "public mirror %s (the branch commit could "
+                         "not be pushed to the mirror): %s — the "
+                         "dogfood's consumer workflow pins the public "
+                         "release line, so a release without the mirror "
+                         "tag breaks every consumer's run" % (nxt, mirror, e))
 
 
 def numeric_tags():
@@ -154,6 +182,35 @@ def run():
     # version: the version numbers never repeat and never decrease
     git("tag %d" % nxt)
     sha = git("rev-parse HEAD").strip()
+
+    # The dogfood consumer workflow pins the public release line (the
+    # MelvinKl line): the release flow pushes the new tag to the public
+    # mirror before the private tag or the GitHub release publishes, and
+    # fails loudly if the push fails. A silent best-effort drop would
+    # publish a release whose public line is missing the tag — the
+    # consumer pins a version that does not exist, and every consumer's run
+    # fails with a workflow file issue (the zero-jobs failure). Pushing
+    # the mirror first also keeps recovery possible: a failed mint leaves
+    # no private tag or release behind, so a re-run at the same HEAD
+    # re-attempts the mint.
+    mirror = os.environ.get("CW_RELEASE_MIRROR_REPO", "")
+    if mirror:
+        # the mirror carries the factory's commits, not only the tags the
+        # dogfood pins: a tag ref cannot be created for a commit the mirror
+        # never received (a 422 "Object does not exist") — push the branch
+        # whose HEAD is the tag's commit, then create the tag ref.
+        _push_mirror_branch(mirror, nxt)
+        try:
+            ghx.api("POST", "/repos/%s/git/refs" % mirror,
+                    body={"ref": "refs/tags/%d" % nxt, "sha": sha})
+            logx.log("the new tag %d was pushed to the public mirror %s" % (nxt, mirror))
+        except ghx.GhFailure as e:
+            raise SystemExit("the new tag %d could not be pushed to the "
+                             "public mirror %s (%s) — the dogfood's consumer "
+                             "workflow pins the public release line, and a "
+                             "release without the mirror tag breaks every "
+                             "consumer's run" % (nxt, mirror, e))
+
     try:
         ghx.api("POST", "/repos/%s/git/refs" % repo,
                 body={"ref": "refs/tags/%d" % nxt, "sha": sha})
@@ -169,20 +226,6 @@ def run():
         raise SystemExit("the GitHub release could not be published: %s" % e)
     logx.log("published release %d (the next single increasing number after "
              "%s)" % (nxt, pred if pred is not None else "no predecessor"))
-
-    # The dogfood consumer workflow pins the public release line (the
-    # MelvinKl line). The release flow best-effort pushes the new tag to the
-    # public mirror so the public line carries the version the dogfood (and
-    # every external target) pins.
-    mirror = os.environ.get("CW_RELEASE_MIRROR_REPO", "")
-    if mirror:
-        try:
-            ghx.api("POST", "/repos/%s/git/refs" % mirror,
-                    body={"ref": "refs/tags/%d" % nxt, "sha": sha})
-            logx.log("the new tag %d was pushed to the public mirror %s" % (nxt, mirror))
-        except ghx.GhFailure as e:
-            logx.log("warn: the new tag could not be pushed to the public "
-                     "mirror %s (%s)" % (mirror, e))
     return 0
 
 

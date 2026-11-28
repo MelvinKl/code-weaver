@@ -54,8 +54,17 @@ class FakeReleaseGit(object):
 
 
 def _run_flow(gh, fakegit, event=None, repo="MelvinKl/code-weaver",
-              mirror="", cwd_files=None, consumer_text=None):
-    """Run the real release flow against the fakes; return (gh, rc_or_exc)."""
+              mirror="", cwd_files=None, consumer_text=None,
+              push_raises=None, push_record=None):
+    """Run the real release flow against the fakes; return (gh, rc_or_exc).
+
+    push_raises: when set, _push_mirror_branch is replaced with a function
+    that raises SystemExit like the real failing push does — the branch
+    push is the untested subprocess against the real mirror, so it is
+    faked the same way the git calls are.
+
+    push_record: when set, _push_mirror_branch is replaced with a function
+    that appends (mirror, nxt) to the list."""
     import release_flow as rf
     tmp = tempfile.mkdtemp(prefix="cw-release-")
     ghdir = os.path.join(tmp, ".github", "workflows")
@@ -88,6 +97,19 @@ def _run_flow(gh, fakegit, event=None, repo="MelvinKl/code-weaver",
                       "GITHUB_REF_NAME": "main",
                       "GITHUB_WORKSPACE": tmp,
                       "CW_RELEASE_MIRROR_REPO": mirror})]
+    if push_raises:
+        def failing(mirror, nxt):
+            raise SystemExit("the new tag %d could not be pushed to the "
+                             "public mirror %s (the branch commit could "
+                             "not be pushed to the mirror): git push failed — "
+                             "the dogfood's consumer workflow pins the public "
+                             "release line, so a release without the mirror "
+                             "tag breaks every consumer's run" % (nxt, mirror))
+        ctxs.append(monkeypatch(rf, "_push_mirror_branch", failing))
+    if push_record is not None:
+        def recording(mirror, nxt):
+            push_record.append((mirror, nxt))
+        ctxs.append(monkeypatch(rf, "_push_mirror_branch", recording))
     for c in ctxs:
         c.__enter__()
     oldcwd = os.getcwd()
@@ -348,3 +370,56 @@ def test_structurally_broken_factory_file_publishes_nothing():
           "the run fails at the structure gate with the exact cause (got %r)" % (outcome,))
     check(fakegit.tagged == [], "no new version tag is created")
     check(gh.releases == [], "no new GitHub release is published")
+
+
+def test_mirror_push_failure_fails_the_run_loudly():
+    """auto-release-on-main.feature::The public mirror push fails the run loudly
+
+    Given a release whose public mirror push fails (the token is rejected)
+    When the release flow publishes a new version
+    Then the run fails loudly with the mirror push's cause named — the
+    release's public line carries the tag the dogfood's consumer workflow pins
+    And no private tag or GitHub release is published for the failed mint, so
+    a re-run at the same HEAD re-attempts the mint"""
+    gh = FakeGh(branches={"main": "shahead"})
+    fakegit = FakeReleaseGit(tags=[48, 49],
+                             changed=[".github/workflows/factory.yml"],
+                             commits=[("a change", "Melvin", "shahead",
+                                       "2026-02-02T12:00:00Z")])
+    outcome = _run_flow(gh, fakegit, repo="org/target",
+                        mirror="MelvinKl/code-weaver",
+                        push_raises=True)
+    check(isinstance(outcome, SystemExit) and "public mirror" in str(outcome),
+          "the run fails loudly at the mirror push with the cause named "
+          "(got %r)" % (outcome,))
+    check(not gh.releases, "no GitHub release is published for the failed mint")
+    check("50" not in gh.refs or not gh.refs.get("refs/tags/50"),
+          "no private tag is pushed for the failed mint")
+
+
+
+def test_mirror_push_success_publishes_the_tag_and_the_release():
+    """auto-release-on-main.feature::The public mirror push carries the tag
+
+    Given a release whose public mirror push succeeds
+    When the release flow publishes a new version
+    Then the branch commit is pushed to the mirror and the tag the
+    dogfood's consumer workflow pins is created there
+    And the private tag and the GitHub release publish after the mirror push"""
+    gh = FakeGh(branches={"main": "shahead"})
+    pushed = []
+    fakegit = FakeReleaseGit(tags=[48, 49],
+                             changed=[".github/workflows/factory.yml"],
+                             commits=[("a change", "Melvin", "shahead",
+                                       "2026-02-02T12:00:00Z")])
+    outcome = _run_flow(gh, fakegit, repo="org/target",
+                        mirror="MelvinKl/code-weaver",
+                        push_record=pushed)
+    check(outcome == 0, "the release flow completes (got %r)" % (outcome,))
+    check(pushed == [("MelvinKl/code-weaver", 50)],
+          "the branch commit is pushed to the mirror before the tag is "
+          "created (got %r)" % (pushed,))
+    check(gh.refs.get("refs/tags/50") == "shahead",
+          "the mirror carries the tag the dogfood's consumer workflow pins")
+    check(gh.releases and gh.releases[0]["tag_name"] == "50",
+          "the GitHub release is published after the mirror push")

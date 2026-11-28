@@ -15,8 +15,11 @@ name: release
 # release notes' changelog as a table with one row per commit in the branch
 # since the range base — the predecessor release, or the first commit where
 # the release has no predecessor — each row carrying the commit's title, its
-# author, its hash and its datetime. The flow best-effort pushes the new
-# tag to the public mirror the dogfood's consumer workflow pins.
+# author, its hash and its datetime. The flow pushes the new tag to the
+# public mirror the dogfood's consumer workflow pins — before the
+# private tag or the GitHub release publishes — and fails loudly if the
+# push fails: the consumer pins the public line, so a mirror push that
+# silently dropped the tag would break every consumer's run.
 
 on:
   push:
