@@ -297,11 +297,13 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
-            if [ "${k#CW_}" = "$k" ]; then
-              [ -n "$v" ] && export "CW_$k=$v"
-            else
-              [ -n "$v" ] && export "$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix. State files whose names are not valid env identifiers (e.g. CONFIG_TARGET-BRANCH_SOURCE) are skipped — they are state records, not env.
+            if [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                [ -n "$v" ] && export "CW_$k=$v"
+              else
+                [ -n "$v" ] && export "$k=$v"
+              fi
             fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
@@ -386,11 +388,13 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
-            if [ "${k#CW_}" = "$k" ]; then
-              [ -n "$v" ] && export "CW_$k=$v"
-            else
-              [ -n "$v" ] && export "$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix. State files whose names are not valid env identifiers (e.g. CONFIG_TARGET-BRANCH_SOURCE) are skipped — they are state records, not env.
+            if [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                [ -n "$v" ] && export "CW_$k=$v"
+              else
+                [ -n "$v" ] && export "$k=$v"
+              fi
             fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
@@ -458,11 +462,13 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
-            if [ "${k#CW_}" = "$k" ]; then
-              [ -n "$v" ] && export "CW_$k=$v"
-            else
-              [ -n "$v" ] && export "$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix. State files whose names are not valid env identifiers (e.g. CONFIG_TARGET-BRANCH_SOURCE) are skipped — they are state records, not env.
+            if [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                [ -n "$v" ] && export "CW_$k=$v"
+              else
+                [ -n "$v" ] && export "$k=$v"
+              fi
             fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
@@ -530,11 +536,13 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
-            if [ "${k#CW_}" = "$k" ]; then
-              [ -n "$v" ] && export "CW_$k=$v"
-            else
-              [ -n "$v" ] && export "$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix. State files whose names are not valid env identifiers (e.g. CONFIG_TARGET-BRANCH_SOURCE) are skipped — they are state records, not env.
+            if [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                [ -n "$v" ] && export "CW_$k=$v"
+              else
+                [ -n "$v" ] && export "$k=$v"
+              fi
             fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
@@ -602,11 +610,13 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
-            if [ "${k#CW_}" = "$k" ]; then
-              [ -n "$v" ] && export "CW_$k=$v"
-            else
-              [ -n "$v" ] && export "$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix. State files whose names are not valid env identifiers (e.g. CONFIG_TARGET-BRANCH_SOURCE) are skipped — they are state records, not env.
+            if [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                [ -n "$v" ] && export "CW_$k=$v"
+              else
+                [ -n "$v" ] && export "$k=$v"
+              fi
             fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
@@ -674,11 +684,13 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
-            if [ "${k#CW_}" = "$k" ]; then
-              [ -n "$v" ] && export "CW_$k=$v"
-            else
-              [ -n "$v" ] && export "$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix. State files whose names are not valid env identifiers (e.g. CONFIG_TARGET-BRANCH_SOURCE) are skipped — they are state records, not env.
+            if [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                [ -n "$v" ] && export "CW_$k=$v"
+              else
+                [ -n "$v" ] && export "$k=$v"
+              fi
             fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
@@ -746,11 +758,13 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
-            if [ "${k#CW_}" = "$k" ]; then
-              [ -n "$v" ] && export "CW_$k=$v"
-            else
-              [ -n "$v" ] && export "$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix. State files whose names are not valid env identifiers (e.g. CONFIG_TARGET-BRANCH_SOURCE) are skipped — they are state records, not env.
+            if [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                [ -n "$v" ] && export "CW_$k=$v"
+              else
+                [ -n "$v" ] && export "$k=$v"
+              fi
             fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
@@ -818,11 +832,13 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
-            if [ "${k#CW_}" = "$k" ]; then
-              [ -n "$v" ] && export "CW_$k=$v"
-            else
-              [ -n "$v" ] && export "$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix. State files whose names are not valid env identifiers (e.g. CONFIG_TARGET-BRANCH_SOURCE) are skipped — they are state records, not env.
+            if [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                [ -n "$v" ] && export "CW_$k=$v"
+              else
+                [ -n "$v" ] && export "$k=$v"
+              fi
             fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
@@ -890,11 +906,13 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
-            if [ "${k#CW_}" = "$k" ]; then
-              [ -n "$v" ] && export "CW_$k=$v"
-            else
-              [ -n "$v" ] && export "$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix. State files whose names are not valid env identifiers (e.g. CONFIG_TARGET-BRANCH_SOURCE) are skipped — they are state records, not env.
+            if [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                [ -n "$v" ] && export "CW_$k=$v"
+              else
+                [ -n "$v" ] && export "$k=$v"
+              fi
             fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
@@ -962,11 +980,13 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
-            if [ "${k#CW_}" = "$k" ]; then
-              [ -n "$v" ] && export "CW_$k=$v"
-            else
-              [ -n "$v" ] && export "$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix. State files whose names are not valid env identifiers (e.g. CONFIG_TARGET-BRANCH_SOURCE) are skipped — they are state records, not env.
+            if [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                [ -n "$v" ] && export "CW_$k=$v"
+              else
+                [ -n "$v" ] && export "$k=$v"
+              fi
             fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
@@ -1034,11 +1054,13 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
-            if [ "${k#CW_}" = "$k" ]; then
-              [ -n "$v" ] && export "CW_$k=$v"
-            else
-              [ -n "$v" ] && export "$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix. State files whose names are not valid env identifiers (e.g. CONFIG_TARGET-BRANCH_SOURCE) are skipped — they are state records, not env.
+            if [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                [ -n "$v" ] && export "CW_$k=$v"
+              else
+                [ -n "$v" ] && export "$k=$v"
+              fi
             fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
@@ -1106,11 +1128,13 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
-            if [ "${k#CW_}" = "$k" ]; then
-              [ -n "$v" ] && export "CW_$k=$v"
-            else
-              [ -n "$v" ] && export "$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix. State files whose names are not valid env identifiers (e.g. CONFIG_TARGET-BRANCH_SOURCE) are skipped — they are state records, not env.
+            if [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                [ -n "$v" ] && export "CW_$k=$v"
+              else
+                [ -n "$v" ] && export "$k=$v"
+              fi
             fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
@@ -1178,11 +1202,13 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
-            if [ "${k#CW_}" = "$k" ]; then
-              [ -n "$v" ] && export "CW_$k=$v"
-            else
-              [ -n "$v" ] && export "$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix. State files whose names are not valid env identifiers (e.g. CONFIG_TARGET-BRANCH_SOURCE) are skipped — they are state records, not env.
+            if [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                [ -n "$v" ] && export "CW_$k=$v"
+              else
+                [ -n "$v" ] && export "$k=$v"
+              fi
             fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
@@ -1240,16 +1266,18 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
-            if [ "${k#CW_}" = "$k" ]; then
-              [ -n "$v" ] && export "CW_$k=$v"
-            else
-              [ -n "$v" ] && export "$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix. State files whose names are not valid env identifiers (e.g. CONFIG_TARGET-BRANCH_SOURCE) are skipped — they are state records, not env.
+            if [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                [ -n "$v" ] && export "CW_$k=$v"
+              else
+                [ -n "$v" ] && export "$k=$v"
+              fi
             fi
-            # persist the relayed single-line values for the steps that follow
-            # in this job (multi-line values stay file-only: GITHUB_ENV cannot
-            # carry them in the simple KEY=value form)
-            if [ -n "$v" ] && [[ "$v" != *$'\n'* ]]; then
+            # persist the relayed single-line, valid-identifier values for the
+            # steps that follow in this job (multi-line values stay file-only:
+            # GITHUB_ENV cannot carry them in the simple KEY=value form)
+            if [ -n "$v" ] && [[ "$v" != *$'\n'* ]] && [[ "$k" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
               if [ "${k#CW_}" = "$k" ]; then
                 printf 'CW_%s=%s\n' "$k" "$v" >> "$GITHUB_ENV"
               else
