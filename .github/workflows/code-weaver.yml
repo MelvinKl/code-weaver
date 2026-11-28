@@ -46,7 +46,7 @@ jobs:
       git-author-email: 70433111+MelvinKl@users.noreply.github.com
     secrets:
       GH_TOKEN: ${{ secrets.GH_TOKEN }}
-      CW_MODELS: ${{ secrets.CW_MODELS }}
-      CW_SETTINGS: ${{ secrets.CW_SETTINGS }}
-      CW_MCP: ${{ secrets.CW_MCP }}
-      CW_EXT_ENV: ${{ secrets.CW_EXT_ENV }}
+      CW_MODELS: ${{ vars.CW_MODELS }}
+      CW_SETTINGS: ${{ vars.CW_SETTINGS }}
+      CW_MCP: ${{ vars.CW_MCP }}
+      CW_EXT_ENV: ${{ vars.CW_EXT_ENV }}
