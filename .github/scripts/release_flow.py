@@ -28,6 +28,7 @@ tag to pick up a factory change. The release flow:
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -40,7 +41,12 @@ CONSUMER_NAME = os.path.basename(CONSUMER_WORKFLOW)
 
 
 def git(args):
-    return subprocess.run(["git"] + args, stdout=subprocess.PIPE,
+    # call sites pass a command line as one string (e.g. "diff --name-only
+    # <before> <after>"); shlex-split it so the real runner executes each
+    # argument as a separate argv entry, never the string as a single arg
+    if isinstance(args, str):
+        args = shlex.split(args)
+    return subprocess.run(["git"] + list(args), stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, check=True
                           ).stdout.decode("utf-8", "replace")
 
@@ -67,7 +73,8 @@ def changed_files(before, after):
         out = git("diff --name-only %s %s" % (before, after))
     except subprocess.CalledProcessError:
         # a first push has no before: the whole tree is new
-        out = git("diff --name-only $(git rev-list --max-parents=0 HEAD) %s" % after)
+        first = git("rev-list --max-parents=0 HEAD").split()[0]
+        out = git("diff --name-only %s %s" % (first, after))
     return [l.strip() for l in out.splitlines() if l.strip()]
 
 
