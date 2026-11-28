@@ -37,6 +37,13 @@ jobs:
     with:
       issue-number: ${{ github.event.issue.number || inputs['issue-number'] }}
       label: code-weaver
+      # The run's required settings, declared explicitly as separate inputs
+      # rather than hidden inside the optional CW_EXT_ENV extension-env
+      # provider: the model the run's pi calls use, and the identity the
+      # run's commits carry. A run without these never reaches the commits.
+      llm-model: inkling-2-mini
+      git-author-name: Melvin Klein
+      git-author-email: 70433111+MelvinKl@users.noreply.github.com
     secrets:
       GH_TOKEN: ${{ secrets.GH_TOKEN }}
       CW_MODELS: ${{ secrets.CW_MODELS }}
