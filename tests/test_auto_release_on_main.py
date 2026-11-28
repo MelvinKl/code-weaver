@@ -372,16 +372,91 @@ def test_structurally_broken_factory_file_publishes_nothing():
     check(gh.releases == [], "no new GitHub release is published")
 
 
+def test_mirror_push_success_publishes_the_tag_and_the_release():
+    """auto-release-on-main.feature::The public mirror push carries the tag
+
+    Given a release whose public mirror push succeeds (the mirror already
+    carries the commit, so the tag ref is created directly)
+    When the release flow publishes a new version
+    Then the mirror carries the tag the dogfood's consumer workflow pins
+    And no branch push is attempted and the private tag and the GitHub
+    release publish after the mirror tag"""
+    gh = FakeGh(branches={"main": "shahead"})
+    pushed = []
+    fakegit = FakeReleaseGit(tags=[48, 49],
+                             changed=[".github/workflows/factory.yml"],
+                             commits=[("a change", "Melvin", "shahead",
+                                       "2026-02-02T12:00:00Z")])
+    outcome = _run_flow(gh, fakegit, repo="org/target",
+                        mirror="MelvinKl/code-weaver",
+                        push_record=pushed)
+    check(outcome == 0, "the release flow completes (got %r)" % (outcome,))
+    check(pushed == [],
+          "no branch push is attempted when the mirror carries the commit")
+    check(gh.refs.get("refs/tags/50") == "shahead",
+          "the mirror carries the tag the dogfood's consumer workflow pins")
+    check(gh.releases and gh.releases[0]["tag_name"] == "50",
+          "the GitHub release is published")
+
+
+def _fail_mirror_tag_posts(gh, fail_times):
+    """Wrap the fake's api so the mirror's tag-ref POST fails (and fails
+    fail_times more times) with an authorization-style error — the flow's
+    recovery path runs then."""
+    import cwlib.ghx as ghx
+    state = {"left": fail_times}
+    orig_api = gh.api
+    def api(method, path, query=None, body=None, token=None, timeout=30,
+            accept="application/vnd.github+json"):
+        if (fail_times and state["left"] > 0
+                and method == "POST" and "/git/refs" in path
+                and "MelvinKl/code-weaver" in path):
+            state["left"] -= 1
+            raise ghx.GhFailure("the token is rejected by GitHub (HTTP 403)", 403)
+        return orig_api(method, path, query=query, body=body, token=token,
+                        timeout=timeout, accept=accept)
+    gh.api = api
+    return gh
+
+
+def test_mirror_commit_missing_pushes_the_branch_and_creates_the_tag():
+    """auto-release-on-main.feature::The public mirror carries the tag
+
+    Given a release whose mirror is missing the tag's commit (the first tag
+    POST fails with "Object does not exist")
+    When the release flow publishes a new version
+    Then the branch commit is pushed to the mirror and the tag is created
+    with it — the dogfood's consumer workflow pins the mirror's tag"""
+    gh = FakeGh(branches={"main": "shahead"})
+    _fail_mirror_tag_posts(gh, 1)
+    pushed = []
+    fakegit = FakeReleaseGit(tags=[48, 49],
+                             changed=[".github/workflows/factory.yml"],
+                             commits=[("a change", "Melvin", "shahead",
+                                       "2026-02-02T12:00:00Z")])
+    outcome = _run_flow(gh, fakegit, repo="org/target",
+                        mirror="MelvinKl/code-weaver",
+                        push_record=pushed)
+    check(outcome == 0, "the release flow completes (got %r)" % (outcome,))
+    check(pushed == [("MelvinKl/code-weaver", 50)],
+          "the branch commit is pushed to the mirror before the tag is "
+          "created (got %r)" % (pushed,))
+    check(gh.refs.get("refs/tags/50") == "shahead",
+          "the mirror carries the tag the dogfood's consumer workflow pins")
+
+
 def test_mirror_push_failure_fails_the_run_loudly():
     """auto-release-on-main.feature::The public mirror push fails the run loudly
 
-    Given a release whose public mirror push fails (the token is rejected)
+    Given a release whose public mirror push fails (the commit is missing
+    and the branch push fails too)
     When the release flow publishes a new version
     Then the run fails loudly with the mirror push's cause named — the
     release's public line carries the tag the dogfood's consumer workflow pins
     And no private tag or GitHub release is published for the failed mint, so
     a re-run at the same HEAD re-attempts the mint"""
     gh = FakeGh(branches={"main": "shahead"})
+    _fail_mirror_tag_posts(gh, 2)
     fakegit = FakeReleaseGit(tags=[48, 49],
                              changed=[".github/workflows/factory.yml"],
                              commits=[("a change", "Melvin", "shahead",
@@ -397,16 +472,16 @@ def test_mirror_push_failure_fails_the_run_loudly():
           "no private tag is pushed for the failed mint")
 
 
+def test_mirror_tag_create_failure_after_branch_push_fails_the_run_loudly():
+    """auto-release-on-main.feature::The public mirror push fails the run loudly
 
-def test_mirror_push_success_publishes_the_tag_and_the_release():
-    """auto-release-on-main.feature::The public mirror push carries the tag
-
-    Given a release whose public mirror push succeeds
+    Given a release whose mirror tag ref creation fails after the branch
+    push (the mirror rejects the tag itself)
     When the release flow publishes a new version
-    Then the branch commit is pushed to the mirror and the tag the
-    dogfood's consumer workflow pins is created there
-    And the private tag and the GitHub release publish after the mirror push"""
+    Then the run fails loudly with the mirror push's cause named
+    And no private tag or GitHub release is published for the failed mint"""
     gh = FakeGh(branches={"main": "shahead"})
+    _fail_mirror_tag_posts(gh, 2)
     pushed = []
     fakegit = FakeReleaseGit(tags=[48, 49],
                              changed=[".github/workflows/factory.yml"],
@@ -415,11 +490,33 @@ def test_mirror_push_success_publishes_the_tag_and_the_release():
     outcome = _run_flow(gh, fakegit, repo="org/target",
                         mirror="MelvinKl/code-weaver",
                         push_record=pushed)
-    check(outcome == 0, "the release flow completes (got %r)" % (outcome,))
+    check(isinstance(outcome, SystemExit) and "public mirror" in str(outcome),
+          "the run fails loudly at the mirror tag with the cause named "
+          "(got %r)" % (outcome,))
     check(pushed == [("MelvinKl/code-weaver", 50)],
-          "the branch commit is pushed to the mirror before the tag is "
-          "created (got %r)" % (pushed,))
-    check(gh.refs.get("refs/tags/50") == "shahead",
-          "the mirror carries the tag the dogfood's consumer workflow pins")
-    check(gh.releases and gh.releases[0]["tag_name"] == "50",
-          "the GitHub release is published after the mirror push")
+          "the branch commit was pushed before the tag create failed")
+    check(not gh.releases, "no GitHub release is published for the failed mint")
+
+
+def test_mirror_tag_divergence_fails_the_run_loudly():
+    """auto-release-on-main.feature::The public mirror push carries the tag
+
+    Given the public mirror already carries the same tag at a DIFFERENT
+    commit (the mirror's own automation minted it)
+    When the release flow publishes a new version
+    Then the run fails loudly with the divergence named — the release's
+    public pin carries a different commit, and the release must not
+    publish silently with a stale public pin"""
+    gh = FakeGh(branches={"main": "shahead"})
+    gh.refs["refs/tags/50"] = "othersha"
+    pushed = []
+    fakegit = FakeReleaseGit(tags=[48, 49],
+                             changed=[".github/workflows/factory.yml"],
+                             commits=[("a change", "Melvin", "shahead",
+                                       "2026-02-02T12:00:00Z")])
+    outcome = _run_flow(gh, fakegit, repo="org/target",
+                        mirror="MelvinKl/code-weaver",
+                        push_record=pushed)
+    check(isinstance(outcome, SystemExit) and "different commit" in str(outcome),
+          "the run fails loudly at the divergent mirror tag (got %r)" % (outcome,))
+    check(not gh.releases, "no GitHub release is published for the failed mint")

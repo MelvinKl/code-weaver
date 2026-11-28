@@ -426,6 +426,12 @@ class FakeGh(object):
         if "/git/refs" in p and method == "POST":
             self.refs[body["ref"]] = body["sha"]
             return 201, {"ref": body["ref"], "object": {"sha": body["sha"]}}
+        if p.endswith("/git/refs/tags/" + p.rsplit("/", 1)[-1]) and method == "GET":
+            n = p.rsplit("/", 1)[-1]
+            if "refs/tags/" + n in self.refs:
+                return 200, {"ref": "refs/tags/" + n,
+                             "object": {"sha": self.refs["refs/tags/" + n]}}
+            raise ghx.GhFailure("404 on %s" % p, 404)
         if "/git/ref/" in p:
             ref = p.rsplit("/", 1)[-1]
             import urllib.parse

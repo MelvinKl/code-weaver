@@ -57,6 +57,57 @@ def git(args):
                           ).stdout.decode("utf-8", "replace")
 
 
+def _mirror_carry_tag(mirror, nxt, sha):
+    """Create the new tag on the public mirror, idempotently.
+
+    The dogfood consumer workflow pins the public release line: the mirror
+    must carry the tag the consumer pins. If the mirror already carries the
+    tag at this commit — the tag exists and points at the right commit —
+    nothing is done. If the mirror carries the tag at a DIFFERENT commit the
+    two lines are divergent and the flow fails loudly with the cause named.
+    Otherwise the mirror carries the commit if it is missing: the ref
+    creation is retried after pushing the branch whose HEAD is the tag's
+    commit (a fast-forward — the release commit is the tip of main)."""
+    tag_ref = {"ref": "refs/tags/%d" % nxt, "sha": sha}
+    try:
+        _status, body = ghx.api("GET", "/repos/%s/git/refs/tags/%d" % (mirror, nxt))
+        existing = (body or {}).get("object", {}).get("sha")
+    except ghx.GhFailure:
+        existing = None
+    if existing is not None and existing != sha:
+        raise SystemExit(
+            "the public mirror %s already carries tag %d at %s — a different "
+            "commit than this release (%s). The two lines are divergent and "
+            "the mirror's tag the dogfood's consumer workflow pins carries a "
+            "different commit; resolving that needs a manual decision on the "
+            "mirror (re-tag it at the private commit or bump the consumer's "
+            "pin) — refusing to publish a release whose public pin is "
+            "stale" % (mirror, nxt, existing, sha))
+    if existing == sha:
+        logx.log("the public mirror %s already carries tag %d at this commit"
+                 % (mirror, nxt))
+        return
+    try:
+        ghx.api("POST", "/repos/%s/git/refs" % mirror, body=tag_ref)
+        logx.log("the new tag %d was pushed to the public mirror %s" % (nxt, mirror))
+        return
+    except ghx.GhFailure as e:
+        # fall through: the commit may not be in the mirror (the tag ref
+        # creation answers "Object does not exist")
+        logx.log("the tag ref was not created (%s) — syncing the mirror's "
+                 "branch with the commit" % e)
+    _push_mirror_branch(mirror, nxt)
+    try:
+        ghx.api("POST", "/repos/%s/git/refs" % mirror, body=tag_ref)
+        logx.log("the new tag %d was pushed to the public mirror %s" % (nxt, mirror))
+    except ghx.GhFailure as e:
+        raise SystemExit("the new tag %d could not be pushed to the public "
+                         "mirror %s (%s) — the dogfood's consumer workflow "
+                         "pins the public release line, and a release "
+                         "without the mirror tag breaks every consumer's "
+                         "run" % (nxt, mirror, e))
+
+
 def _push_mirror_branch(mirror, nxt):
     """Push the branch whose HEAD is the new tag's commit to the public
     mirror: a tag ref cannot be created for a commit the mirror never
@@ -71,12 +122,15 @@ def _push_mirror_branch(mirror, nxt):
                        timeout=600, check=True)
     except (OSError, subprocess.SubprocessError,
             subprocess.CalledProcessError) as e:
+        output = getattr(e, "output", b"") or b""
+        if isinstance(output, bytes):
+            output = output.decode("utf-8", "replace")
         raise SystemExit("the new tag %d could not be pushed to the "
                          "public mirror %s (the branch commit could "
                          "not be pushed to the mirror): %s — the "
                          "dogfood's consumer workflow pins the public "
                          "release line, so a release without the mirror "
-                         "tag breaks every consumer's run" % (nxt, mirror, e))
+                         "tag breaks every consumer's run" % (nxt, mirror, (output or str(e)).strip()[-400:]))
 
 
 def numeric_tags():
@@ -195,21 +249,7 @@ def run():
     # re-attempts the mint.
     mirror = os.environ.get("CW_RELEASE_MIRROR_REPO", "")
     if mirror:
-        # the mirror carries the factory's commits, not only the tags the
-        # dogfood pins: a tag ref cannot be created for a commit the mirror
-        # never received (a 422 "Object does not exist") — push the branch
-        # whose HEAD is the tag's commit, then create the tag ref.
-        _push_mirror_branch(mirror, nxt)
-        try:
-            ghx.api("POST", "/repos/%s/git/refs" % mirror,
-                    body={"ref": "refs/tags/%d" % nxt, "sha": sha})
-            logx.log("the new tag %d was pushed to the public mirror %s" % (nxt, mirror))
-        except ghx.GhFailure as e:
-            raise SystemExit("the new tag %d could not be pushed to the "
-                             "public mirror %s (%s) — the dogfood's consumer "
-                             "workflow pins the public release line, and a "
-                             "release without the mirror tag breaks every "
-                             "consumer's run" % (nxt, mirror, e))
+        _mirror_carry_tag(mirror, nxt, sha)
 
     try:
         ghx.api("POST", "/repos/%s/git/refs" % repo,
