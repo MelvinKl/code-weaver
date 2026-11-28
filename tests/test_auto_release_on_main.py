@@ -167,6 +167,24 @@ def test_release_flow_carries_no_semver():
           "the flow creates no semver vX.Y.Z tags (its tags are single numbers)")
 
 
+def test_the_release_workflow_passes_the_token_into_the_flow():
+    """auto-release-on-main.feature::The release workflow authenticates the flow with the GH_TOKEN secret
+
+    The release workflow passes the GH_TOKEN secret into the release flow's
+    environment, so the flow's API calls (the tag push, the release creation)
+    authenticate — a release run that starts without the token fails at the
+    release publish with the token's rejection instead of a silently
+    unpublished version. The token rides the run's environment, never a
+    literal in the file."""
+    from _text import wf
+    text = wf("release")
+    check("GH_TOKEN" in text and "${{ secrets.GH_TOKEN }}" in text,
+          "the release workflow passes the GH_TOKEN secret into the release "
+          "flow's environment (the flow authenticates with it)")
+    check("contents: write" in text,
+          "the release workflow keeps its write-contents permission")
+
+
 def test_consumer_workflow_only_push_publishes_nothing():
     """auto-release-on-main.feature::A push that changes only the consumer workflow publishes no release
 
