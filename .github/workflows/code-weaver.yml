@@ -37,6 +37,12 @@ jobs:
     with:
       issue-number: ${{ github.event.issue.number || inputs['issue-number'] }}
       label: code-weaver
+      # The backend is private-network-only (http://192.168.5.202:8080/v1),
+      # so the run's jobs must run on the self-hosted runner that serves it —
+      # the org's code-weaver runners. A GitHub-hosted ubuntu-latest runner
+      # cannot route to the backend, and the setup-pi smoke check dies at
+      # the unreachable-backend failure.
+      runner: "code-weaver"
       # The run's required settings, declared explicitly as separate inputs
       # rather than hidden inside the optional CW_EXT_ENV extension-env
       # provider: the model the run's pi calls use, and the identity the
