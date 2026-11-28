@@ -569,7 +569,7 @@ class FakeGh(object):
 
     def create_branch(self, name, base_ref):
         import urllib.parse
-        _s, base = self.api("GET", "/repos/%s/git/ref/%s"
+        _s, base = self.api("GET", "/repos/%s/git/ref/heads/%s"
                             % (self.repo, urllib.parse.quote(base_ref, safe="")))
         sha = base.get("object", {}).get("sha")
         if not sha:

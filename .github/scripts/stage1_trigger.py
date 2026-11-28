@@ -190,7 +190,7 @@ def record_trigger_state(resolved):
                 ev = json.load(f)
             if event == "workflow_dispatch":
                 issue_number = str(ev.get("inputs", {}).get("issue-number", ""))
-            elif event == "labeled":
+            elif event == "issues" and ev.get("action") == "labeled":
                 # the trigger label: a labeled event for a label that is not
                 # the trigger label leaves the factory idle
                 added = (ev.get("label") or {}).get("name", "")
@@ -198,8 +198,17 @@ def record_trigger_state(resolved):
                     issue_number = str(ev.get("issue", {}).get("number", ""))
                 else:
                     issue_number = ""
+            elif event == "labeled":
+                # the legacy event name (used by the test harness and any
+                # pre-harness caller); same semantics as the issues event
+                added = (ev.get("label") or {}).get("name", "")
+                if added == resolved["label"]:
+                    issue_number = str(ev.get("issue", {}).get("number", ""))
+                else:
+                    issue_number = ""
             else:
-                issue_number = str(ev.get("issue", {}).get("number", ""))
+                # any other event fails closed: the factory stays idle
+                issue_number = ""
         except (ValueError, OSError):
             issue_number = ""
     if not issue_number:

@@ -336,7 +336,7 @@ def test_declared_timeout_that_fails_validation_ends_run_before_any_stage():
                         event={"action": "labeled", "label": {"name": "code-weaver"},
                                 "issue": {"number": 7, "title": "t", "body": "b",
                                           "labels": []}},
-                        event_name="labeled",
+                        event_name="issues",
                         files={"main:.github/workflows/code-weaver.yml":
                                "uses: MelvinKl/code-weaver/.github/workflows/factory.yml@9"})
     stage1 = stage_module("stage1_trigger")

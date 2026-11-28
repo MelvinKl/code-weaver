@@ -134,11 +134,11 @@ def branch_exists(name):
 
 
 def create_branch(name, base_ref):
-    _status, base = get("/repos/%s/git/ref/%s" % (repo(), urllib.parse.quote(base_ref, safe="")))
+    _status, base = get("/repos/%s/git/ref/heads/%s" % (repo(), urllib.parse.quote(base_ref, safe="")))
     sha = base.get("object", {}).get("sha")
     if not sha:
         raise GhFailure("the base ref %s cannot be resolved" % base_ref)
-    post("/repos/%s/git/refs/heads/%s" % (repo(), name), body={"ref": "refs/heads/" + name, "sha": sha})
+    post("/repos/%s/git/refs" % repo(), body={"ref": "refs/heads/" + name, "sha": sha})
     return sha
 
 

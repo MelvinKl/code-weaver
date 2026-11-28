@@ -54,7 +54,7 @@ def test_the_baseline_captures_the_issues_change_set():
     }, files=files, secrets={"GH_TOKEN": "tok"},
         event={"action": "labeled", "label": {"name": "code-weaver"},
                "issue": {"number": 7, "title": "t", "body": "b", "labels": []}},
-        event_name="labeled")
+        event_name="issues")
     runner.start()
     stage1 = stage_module("stage1_trigger")
     import cwlib.state as st

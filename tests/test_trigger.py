@@ -27,7 +27,7 @@ def _consumer_text(declare_ext_env=False, ref="42"):
             "    secrets:\n%s" % (ref, secrets))
 
 
-def _run_trigger(event, event_name="labeled", inputs=None, secrets=None,
+def _run_trigger(event, event_name="issues", inputs=None, secrets=None,
                  issues=None, branches=None, files=None, prestate=None,
                  consumer=None, reject_token=False, tool=None):
     """Run the real trigger stage against fakes; return (runner, gh, git, rc)."""
@@ -206,7 +206,7 @@ def test_broken_runner_prerequisite_no_repo_access():
                         event={"action": "labeled",
                                "label": {"name": "code-weaver"},
                                "issue": {"number": 7}},
-                        event_name="labeled")
+                        event_name="issues")
     runner.start()
     stage1 = stage_module("stage1_trigger")
     gh = FakeGh(issues={"7": {"number": 7}},

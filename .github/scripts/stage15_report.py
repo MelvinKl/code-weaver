@@ -119,9 +119,11 @@ except Exception:
                 with urllib.request.urlopen(req, timeout=30) as r:
                     return r.getcode() == 200
             except urllib.error.HTTPError as e:
-                return e.code == 200
+                if e.code == 404:
+                    return False
+                raise
             except Exception:
-                return False
+                raise
         @staticmethod
         def update_pr(number, body=None, title=None, state=None):
             import urllib.request, urllib.error, json
@@ -235,6 +237,16 @@ STAGE_ORDER = ["trigger", "setup-pi", "extract", "extract-check", "update",
                "pr-gates", "report"]
 
 
+def _post_to_summary(text):
+    try:
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            with open(summary, "a", encoding="utf-8") as f:
+                f.write(text + "\n")
+    except OSError:
+        pass
+
+
 def stage_outcomes():
     """The stage summary lists only the stages that actually ran; a skipped
     stage is reported as skipped, not as complete. A stage that will re-run
@@ -320,15 +332,27 @@ def body(resolved):
     # status report: the no-PR verdict is rendered from the artifact channel
     # and posted on the source issue
     pr_number = _state.read("PR_NUMBER", "")
-    no_branch = not _ghx.branch_exists(_state.read("AI_BRANCH", "ai/code-weaver/%s" % issue_number))
+    try:
+        no_branch = not _ghx.branch_exists(_state.read("AI_BRANCH", "ai/code-weaver/%s" % issue_number))
+    except Exception as e:
+        # a probe failure is not a branch verdict: treat the branch as existing
+        # (the normal path below) and let the issue comment carry the final status
+        _logx.log("warn: the AI branch probe failed (%s) — the run proceeds with the normal path" % e)
+        no_branch = False
     if not pr_number and no_branch:
         verdict = final_status_text(result, result_reason, usage_lines, outcomes_lines)
         verdict += "\n\n> The run ended before its AI branch exists — there is " \
                    "no PR for this run."
         if issue_number:
             _ghx.comment_issue(issue_number, verdict)
-        _logx.log("the run died before its AI branch exists — the no-PR verdict "
-                  "is posted on the source issue")
+            _logx.log("the run died before its AI branch exists — the no-PR verdict "
+                      "is posted on the source issue")
+        else:
+            # no issue number was ever resolved: the verdict must still land in
+            # the job summary instead of vanishing silently
+            _logx.log("warn: no issue number was resolved — the no-PR verdict is "
+                      "written to the job summary instead of the issue")
+            _post_to_summary(verdict)
     else:
         final_text = final_status_text(result, result_reason, usage_lines, outcomes_lines)
         landed = False
@@ -350,6 +374,10 @@ def body(resolved):
                " · ".join(usage_lines)))
         if issue_number:
             _ghx.comment_issue(issue_number, comment)
+        else:
+            _logx.log("warn: no issue number was resolved — the final status is "
+                      "written to the job summary instead of the issue")
+            _post_to_summary(comment)
         # a successful run closes the source issue; a failed run leaves it
         # open for a re-trigger
         if issue_number:

@@ -171,7 +171,7 @@ jobs:
           base="${GITHUB_BASE_REF:-${GITHUB_REF_NAME:-}}"
           [ -n "$base" ] || base="$(python3 -c 'import json,os;print(json.load(open(os.environ["GITHUB_EVENT_PATH"])).get("repository",{}).get("default_branch","main"))' 2>/dev/null || echo main)"
           repo="${GITHUB_REPOSITORY}"
-          enc="$(python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=""))' ".github/workflows/code-weaver.yml")
+          enc="$(python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1],safe=""))' ".github/workflows/code-weaver.yml")"
           url="${GITHUB_API_URL:-https://api.github.com}/repos/${repo}/contents/${enc}?ref=${base}"
           body="$(curl -sS -f -H "Authorization: token ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "$url")" \
             || { echo "cannot fetch the consumer workflow at the run's base ref ${base}"; exit 1; }
@@ -195,9 +195,11 @@ jobs:
           # A direct fetch of the hidden directory the stage scripts live
           # under — never an actions/checkout of a different repo to a path
           # outside the job's workspace (the fetch must not fail).
+          # No credentials travel on the URL: the fetch source is public, so
+          # the clone output carries no token and no redaction pass is needed.
           git clone --depth 1 --branch "${{ steps.resolve.outputs.ref }}" \
             --filter=blob:none --sparse \
-            "https://github.com/${{ steps.resolve.outputs.repo }}" "$SRC" 2>&1 | sed 's/${GH_TOKEN}/<redacted>/g' || {
+            "https://github.com/${{ steps.resolve.outputs.repo }}" "$SRC" || {
             echo "the fetch of the called version's runtime tree failed (factory repo ${{ steps.resolve.outputs.repo }} at ref ${{ steps.resolve.outputs.ref }})"; exit 1; }
           git -C "$SRC" sparse-checkout set .github
           cp -r "$SRC/.github" "$DEST/.github"
@@ -227,14 +229,16 @@ jobs:
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
       - name: Upload the stashed runtime tree
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
 
       - name: Relay the trigger state into the job outputs
         shell: bash
@@ -293,7 +297,12 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            [ -n "$v" ] && export "CW_$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
+            if [ "${k#CW_}" = "$k" ]; then
+              [ -n "$v" ] && export "CW_$k=$v"
+            else
+              [ -n "$v" ] && export "$k=$v"
+            fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
@@ -321,14 +330,16 @@ jobs:
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
       - name: Upload the cumulative run state
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
 
   extract:
     name: 3 — requirement-extraction
@@ -375,7 +386,12 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            [ -n "$v" ] && export "CW_$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
+            if [ "${k#CW_}" = "$k" ]; then
+              [ -n "$v" ] && export "CW_$k=$v"
+            else
+              [ -n "$v" ] && export "$k=$v"
+            fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
@@ -394,7 +410,8 @@ jobs:
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
 
   extract-check:
     name: 4 — requirement-check (guard)
@@ -441,7 +458,12 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            [ -n "$v" ] && export "CW_$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
+            if [ "${k#CW_}" = "$k" ]; then
+              [ -n "$v" ] && export "CW_$k=$v"
+            else
+              [ -n "$v" ] && export "$k=$v"
+            fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
@@ -460,7 +482,8 @@ jobs:
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
 
   update:
     name: 5 — update
@@ -507,7 +530,12 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            [ -n "$v" ] && export "CW_$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
+            if [ "${k#CW_}" = "$k" ]; then
+              [ -n "$v" ] && export "CW_$k=$v"
+            else
+              [ -n "$v" ] && export "$k=$v"
+            fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
@@ -526,7 +554,8 @@ jobs:
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
 
   update-check:
     name: 6 — update-check (guard)
@@ -573,7 +602,12 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            [ -n "$v" ] && export "CW_$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
+            if [ "${k#CW_}" = "$k" ]; then
+              [ -n "$v" ] && export "CW_$k=$v"
+            else
+              [ -n "$v" ] && export "$k=$v"
+            fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
@@ -592,7 +626,8 @@ jobs:
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
 
   plan:
     name: 7 — plan
@@ -639,7 +674,12 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            [ -n "$v" ] && export "CW_$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
+            if [ "${k#CW_}" = "$k" ]; then
+              [ -n "$v" ] && export "CW_$k=$v"
+            else
+              [ -n "$v" ] && export "$k=$v"
+            fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
@@ -658,7 +698,8 @@ jobs:
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
 
   plan-check:
     name: 8 — plan-check (guard)
@@ -705,7 +746,12 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            [ -n "$v" ] && export "CW_$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
+            if [ "${k#CW_}" = "$k" ]; then
+              [ -n "$v" ] && export "CW_$k=$v"
+            else
+              [ -n "$v" ] && export "$k=$v"
+            fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
@@ -724,7 +770,8 @@ jobs:
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
 
   dependency-upgrade:
     name: 9 — dependency-upgrade
@@ -771,7 +818,12 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            [ -n "$v" ] && export "CW_$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
+            if [ "${k#CW_}" = "$k" ]; then
+              [ -n "$v" ] && export "CW_$k=$v"
+            else
+              [ -n "$v" ] && export "$k=$v"
+            fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
@@ -790,7 +842,8 @@ jobs:
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
 
   implement:
     name: 10 — implement
@@ -837,7 +890,12 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            [ -n "$v" ] && export "CW_$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
+            if [ "${k#CW_}" = "$k" ]; then
+              [ -n "$v" ] && export "CW_$k=$v"
+            else
+              [ -n "$v" ] && export "$k=$v"
+            fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
@@ -856,7 +914,8 @@ jobs:
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
 
   implement-check:
     name: 11 — implement-check (guard)
@@ -903,7 +962,12 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            [ -n "$v" ] && export "CW_$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
+            if [ "${k#CW_}" = "$k" ]; then
+              [ -n "$v" ] && export "CW_$k=$v"
+            else
+              [ -n "$v" ] && export "$k=$v"
+            fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
@@ -922,7 +986,8 @@ jobs:
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
 
   test-review:
     name: 12 — test-and-review
@@ -969,7 +1034,12 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            [ -n "$v" ] && export "CW_$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
+            if [ "${k#CW_}" = "$k" ]; then
+              [ -n "$v" ] && export "CW_$k=$v"
+            else
+              [ -n "$v" ] && export "$k=$v"
+            fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
@@ -988,7 +1058,8 @@ jobs:
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
 
   pr-open:
     name: 13 — pr-open
@@ -1035,7 +1106,12 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            [ -n "$v" ] && export "CW_$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
+            if [ "${k#CW_}" = "$k" ]; then
+              [ -n "$v" ] && export "CW_$k=$v"
+            else
+              [ -n "$v" ] && export "$k=$v"
+            fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
@@ -1054,7 +1130,8 @@ jobs:
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
 
   pr-gates:
     name: 14 — pr-gates
@@ -1101,7 +1178,12 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            [ -n "$v" ] && export "CW_$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
+            if [ "${k#CW_}" = "$k" ]; then
+              [ -n "$v" ] && export "CW_$k=$v"
+            else
+              [ -n "$v" ] && export "$k=$v"
+            fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f)
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
@@ -1120,7 +1202,8 @@ jobs:
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
 
   report:
     name: 15 — report
@@ -1137,6 +1220,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
+        id: restore-state
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -1156,7 +1240,22 @@ jobs:
             k="$(basename "$f")"
             case "$k" in .*) continue;; esac
             v="$(cat "$f" 2>/dev/null || true)"
-            [ -n "$v" ] && export "CW_$k=$v"
+            # State files that already carry the CW_ prefix (CW_PI_BIN, CW_AGENT_DIR, CW_PI_PREFIX) are exported as-is; other keys get the CW_ prefix.
+            if [ "${k#CW_}" = "$k" ]; then
+              [ -n "$v" ] && export "CW_$k=$v"
+            else
+              [ -n "$v" ] && export "$k=$v"
+            fi
+            # persist the relayed single-line values for the steps that follow
+            # in this job (multi-line values stay file-only: GITHUB_ENV cannot
+            # carry them in the simple KEY=value form)
+            if [ -n "$v" ] && [[ "$v" != *$'\n'* ]]; then
+              if [ "${k#CW_}" = "$k" ]; then
+                printf 'CW_%s=%s\n' "$k" "$v" >> "$GITHUB_ENV"
+              else
+                printf '%s=%s\n' "$k" "$v" >> "$GITHUB_ENV"
+              fi
+            fi
           done < <(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f 2>/dev/null)
           # A live probe the job's token makes against the target's API decides
           # a ref that exists for the checkout: a run that died before its AI
@@ -1180,11 +1279,21 @@ jobs:
       - name: Run the report stage (the PR itself is the final status report)
         shell: bash
         run: |
-          python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage15_report.py"
+          if [ -f "$RUNNER_TEMP/cw-runtime/.github/scripts/stage15_report.py" ]; then
+            python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage15_report.py"
+          elif [ -f ".github/scripts/stage15_report.py" ]; then
+            # the runtime tree is absent (the run crashed before the materialise
+            # step) — fall back to the checkout's own copy of the stage script
+            python3 .github/scripts/stage15_report.py
+          else
+            echo "the report stage could not run: the runtime tree is missing and no checkout copy of stage15_report.py exists" >&2
+            exit 1
+          fi
       - name: Upload the cumulative run state
-        if: always()
+        if: always() && steps.restore-state.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-no-files-found: always
+          include-hidden-files: true
+          if-no-files-found: warn
