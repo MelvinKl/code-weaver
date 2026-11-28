@@ -150,6 +150,9 @@ def delivery_check(settle_timeout=30.0, identity="entry"):
         return ("extension env: declared; delivered in the job's environment "
                 "(the stage records the values into the run's state)")
     keys = declared_keys()
+    # a declared provider with nothing recorded to expect (trigger recorded
+    # the flag only) passes the entry check — the failure surfaces at the
+    # commit, whose factory-level diagnosis names the cause
     expected = ["EXT_ENV_%s" % k for k in keys]
     # the entry's wait certifies the restored tree on a content read: a file
     # counts materialised only when a read of it returns non-empty content
@@ -159,12 +162,11 @@ def delivery_check(settle_timeout=30.0, identity="entry"):
     if missing:
         # the check logs which relay half delivered what — the job's
         # environment and the state dir
-        half = ("the job's environment: %s; the state dir: %s"
-                % ("delivered" if env_delivered else "absent",
-                   "lost" if not env_delivered else "lost"))
+        half = ("the job's environment: %s; the state dir: lost"
+                % ("delivered" if env_delivered else "absent"))
         shape = ("the value files' entries are present in the restored state "
                  "dir, their data never materialising within the settle window"
-                 if never_landed and not env_delivered
+                 if never_landed
                  else "the provider's state files are absent from the state dir")
         raise StageEntryFailure(
             "declared provider 'extension-env': its recorded values were not "
@@ -204,23 +206,28 @@ def harness_delivery_check(settle_timeout=30.0):
     ):
         if state.read(flag) != "true":
             continue
-        keys = state.read(file_prefix + "KEYS")
-        expected = [file_prefix + k for k in keys.splitlines() if k.strip()]
+        keys_raw = state.read(file_prefix + "KEYS") or ""
+        keys = [k.strip() for k in keys_raw.splitlines() if k.strip()]
+        # a declared provider with nothing recorded to expect (the trigger
+        # recorded the flag only) passes the entry check — the failure
+        # surfaces at the commit, whose factory-level diagnosis names the cause
+        expected = [file_prefix + k for k in keys]
         landed, never_landed = state.settle_wait(settle_timeout, expected=expected)
         missing = [k for k in expected if k not in landed]
         env_delivered = bool(os.environ.get(values_key, "").strip())
         if missing:
             shape = ("entries present in the restored state dir, their data "
                      "never materialising within the settle window"
-                     if never_landed and not env_delivered
+                     if never_landed
                      else "state files absent from the state dir")
             raise StageEntryFailure(
                 "declared provider '%s': its recorded values were not restored "
                 "into this job (%s). Which relay half delivered what: the "
-                "job's environment: %s; the state dir: lost. A harness that "
+                "job's environment: %s; the state dir: %s. A harness that "
                 "would otherwise fall back silently is treated as the same "
                 "class of loss." % (provider, shape,
-                                    "delivered" if env_delivered else "absent")
+                                    "delivered" if env_delivered else "absent",
+                                    "lost")
             )
         lines.append("harness provider '%s': delivered" % provider)
     return lines

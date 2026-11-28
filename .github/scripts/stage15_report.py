@@ -35,7 +35,7 @@ no-PR verdict from the artifact channel and posts it on the source issue.
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # The step's plumbing is bound whether or not the shared module imports.
 try:

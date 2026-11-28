@@ -139,7 +139,7 @@ def repair(ctx, violations, iteration, feedback=""):
         prompt,
         at_files=tuple(at_files),
         stage="guard-%s" % ctx["kind"],
-        identity="guard",
+        identity=ctx.get("identity", "guard"),
     )
 
 
@@ -242,7 +242,7 @@ def run(kind, ctx, cap=None):
         try:
             gitx.commit(ctx["cwd"],
                         "code-weaver: %s guard reverts the off-limits changes" % kind,
-                        identity=kind)
+                        identity=ctx.get("identity", kind))
         except gitx.GitFailure:
             pass  # nothing new to commit: the re-check below decides
         changed = collect_changes(baseline, ctx)

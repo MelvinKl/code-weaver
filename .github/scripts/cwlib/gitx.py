@@ -138,7 +138,8 @@ def git(args, cwd=None, env=None, input_text=None, timeout=300):
     """One git call, one entry point. Raises GitFailure (with the child's
     own stderr) on a non-zero exit."""
     if isinstance(args, str):
-        args = args.split()
+        import shlex
+        args = shlex.split(args)
     args = list(args)
     env = env if env is not None else managed_env(cwd)
     try:
@@ -248,4 +249,5 @@ def _clear_lock(cwd=None):
 
 
 def push(cwd=None, remote="origin", branch="", identity="stage"):
-    return git(["push", remote, branch], cwd=cwd, timeout=600)
+    env = managed_env(cwd, identity)
+    return git(["push", remote, branch], cwd=cwd, env=env, timeout=600)

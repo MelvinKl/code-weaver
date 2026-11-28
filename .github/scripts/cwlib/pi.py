@@ -112,7 +112,7 @@ def _session_usage(session_dir):
 
 
 def call(prompt, model=None, timeout=None, at_files=(), system=None,
-         system_file=None, cwd=None, stage="pi", identity="stage",
+         cwd=None, stage="pi", identity="stage",
          tools=True, extra_env=None):
     """One headless pi call under the run's pi call cap."""
     model = model or state.read("LLM_MODEL", "")
@@ -151,8 +151,6 @@ def call(prompt, model=None, timeout=None, at_files=(), system=None,
         cmd.append("--no-tools")
     if system is not None:
         cmd += ["--system-prompt", system]
-    if system_file is not None:
-        cmd += ["--append-system-prompt", system_file]
     cmd.append(prompt)
     if at_files:
         _at_files_ok(at_files)

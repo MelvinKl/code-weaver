@@ -119,8 +119,8 @@ def test_change_on_main_automatically_releases():
                                         "2026-02-02T12:00:00Z")])
     outcome = _run_flow(gh, fakegit)
     check_eq(outcome, 0, "the release flow completes without maintainer action")
-    check("49" in fakegit.tagged or "50" in fakegit.tagged,
-          "a new version tag is created (got %r)" % fakegit.tagged)
+    check_eq(fakegit.tagged, ["50"],
+             "a new version tag is created (got %r)" % fakegit.tagged)
     check(gh.releases, "a GitHub release is published (targets pin it)")
     check(gh.releases and gh.releases[0]["tag_name"] == fakegit.tagged[0],
           "the release is the tag's release — a target can pin it like any published version")
@@ -159,7 +159,6 @@ def test_release_flow_carries_no_semver():
           "the workflow fires on the main branch's advance")
     check("create" not in on_block and "release" not in on_block.split("jobs:")[0],
           "the trigger is not a maintainer's manual tag (no push to a tag ref)")
-    check("v" not in "".join(t for t in []), "trivially")
     import release_flow as rf
     src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                             "..", ".github", "scripts", "release_flow.py"),
@@ -275,10 +274,40 @@ def test_structurally_broken_factory_file_publishes_nothing():
                   "      - name: big\n"
                   "        run: |\n" + ("          echo line\n"
                                           * (70 * 1024 // 16 + 1)))
+    # the defect: a step key declared after its run block
+    broken_key_after = ("name: release\non:\n  push:\njobs:\n  release:\n"
+                       "    runs-on: ubuntu-latest\n"
+                       "    steps:\n"
+                       "      - name: key-after\n"
+                       "        run: |\n"
+                       "          echo hi\n"
+                       "        shell: bash\n")
+    # the defect: a heredoc terminator indented past the block's base indent
+    broken_term = ("name: release\non:\n  push:\njobs:\n  release:\n"
+                   "    runs-on: ubuntu-latest\n"
+                   "    steps:\n"
+                   "      - name: term\n"
+                   "        run: |\n"
+                   "          bash <<'EOF'\n"
+                   "          payload\n"
+                   "            EOF\n")
+    # the defect: a python3 code-heredoc whose body's first line is indented
+    # past the block's base indent
+    broken_py3 = ("name: release\non:\n  push:\njobs:\n  release:\n"
+                  "    runs-on: ubuntu-latest\n"
+                  "    steps:\n"
+                  "      - name: py3\n"
+                  "        run: |\n"
+                  "          python3 <<'PYEOF'\n"
+                  "            print('hi')\n"
+                  "          PYEOF\n")
     expectations = (
         ("a field value holding `${` with whitespace", broken, "whitespace after the brace"),
         ("an unterminated heredoc", broken_heredoc, "never terminates"),
         ("a run block past the giant-body budget", broken_big, "giant-body budget"),
+        ("a step key declared after its run block", broken_key_after, "after its run block"),
+        ("a heredoc terminator indented past the block's base indent", broken_term, "terminator"),
+        ("a python3 code-heredoc whose body's first line is indented past the block's base indent", broken_py3, "IndentationError"),
     )
     for name, defect, phrase in expectations:
         tmp = tempfile.mkdtemp(prefix="cw-gate-")

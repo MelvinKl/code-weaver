@@ -32,7 +32,7 @@ import shlex
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cwlib import ghx
 from cwlib import logx
 
@@ -62,12 +62,8 @@ def numeric_tags():
     return sorted(set(tags))
 
 
-def predecessor(numeric_tags_list):
-    return numeric_tags_list[-1] if numeric_tags_list else None
-
-
 def changed_files(before, after):
-    if not before or set(before) <= set("0123456789abcdef") and before == after:
+    if not before or before == after:
         return []
     try:
         out = git("diff --name-only %s %s" % (before, after))
@@ -138,7 +134,6 @@ def run():
             "the tag — no new version tag is created and no new GitHub release "
             "is published")
 
-    tags = numeric_tags()
     # one tag per commit: a re-run of the release at an unchanged HEAD
     # publishes nothing, so a number is never spent on a duplicate
     existing = git("tag --points-at HEAD").split()

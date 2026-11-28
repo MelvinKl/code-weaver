@@ -113,9 +113,26 @@ def gate(path):
             defects.append(
                 "a step (line %d) has a run block past the giant-body budget "
                 "(%d bytes)" % (step_no, len(body_text)))
+        body_end = max((k for k, _line in body), default=run_idx)
+        # the step's field/key lines are the lines of the step outside its
+        # run block — never the run block's body, whose content is bash text
+        field_lines = [k for k in step_lines
+                       if k <= run_idx or k > body_end]
+        # a step key declared after its run block is a step the runner's YAML
+        # parser mis-reads — the runner reads the block as the step's tail
+        key_after = [k for k in step_lines
+                     if k > body_end and re.match(
+                         r"^\s*(name:|run:|uses:|id:|if:|with:|env:|shell:|continue-on-error:|working-directory:|timeout-minutes:)",
+                         lines[k])]
+        for k in key_after:
+            defects.append(
+                "a step (line %d) declares a key (line %d) after its run block — "
+                "the runner's workflow parser mis-reads the step: %r"
+                % (step_no, k + 1, lines[k].strip()[:80]))
         # a field value holds an opening `${` with whitespace after the brace
-        for k in range(min(step_lines[0] + 1, len(lines) - 1),
-                       max(step_lines, default=len(lines) - 1) + 1):
+        for k in field_lines:
+            if k == run_idx:
+                continue
             m = re.search(r"\$\{\s", lines[k])
             if m and not re.search(r"\$\{\{", lines[k]):
                 defects.append(
@@ -126,15 +143,14 @@ def gate(path):
         if base_indent is None:
             continue
         # heredoc checks on the run block
-        for k, line in body:
+        for idx, (k, line) in enumerate(body):
             m = re.search(r"<<-?\s*['\"]?(\w+)['\"]?", line)
             if m:
                 term = m.group(1)
-                term_indent = len(line) - len(line.lstrip())
                 # the terminator sits at the heredoc's column, not past the
                 # block's base indent
                 closed = False
-                for k2, l2 in body[k + 1:]:
+                for k2, l2 in body[idx + 1:]:
                     l2s = l2.strip()
                     if l2s == term:
                         if len(l2) - len(l2.lstrip()) > base_indent:
@@ -153,8 +169,7 @@ def gate(path):
             # a python3 code-heredoc whose body's first line is indented past
             # the block's base indent dies with an IndentationError
             if "python3" in line and re.search(r"<<-?\s*['\"]?(\w+)['\"]?", line):
-                m = re.search(r"<<-?\s*['\"]?(\w+)['\"]?", line)
-                for k2, l2 in body[k + 1:]:
+                for k2, l2 in body[idx + 1:]:
                     if l2.strip():
                         if len(l2) - len(l2.lstrip()) > base_indent:
                             defects.append(

@@ -119,7 +119,6 @@ def settle_wait(timeout=30.0, interval=0.5, expected=None):
                         pass
         missing = [k for k in present if k not in landed]
         if not missing or time.monotonic() >= deadline:
-            never = set(missing) if time.monotonic() >= deadline or not missing else set(missing)
             return sorted(landed), sorted(set(present) - set(landed))
         time.sleep(interval)
 

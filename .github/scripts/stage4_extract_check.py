@@ -11,7 +11,7 @@ stage and then to the plan stage without re-running the extraction stage.
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cwlib import guard
 from cwlib import state
 from cwlib import stage
@@ -23,6 +23,7 @@ def body(resolved):
     req_dir = resolved["requirements-dir"].rstrip("/")
     ctx = {
         "kind": "requirement-check",
+        "identity": STAGE,
         "baseline": state.read("STAGE_TIP_EXTRACT", "HEAD"),
         "requirements_dir": req_dir,
         "plan_dir": resolved["plan-dir"].rstrip("/"),

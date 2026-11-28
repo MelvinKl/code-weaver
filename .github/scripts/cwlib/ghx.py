@@ -40,11 +40,12 @@ def redact(text):
     return text
 
 
-def api(method, path, query=None, body=None, token=None, timeout=30, accept="application/vnd.github+json"):
+def api(method, path, query=None, body=None, token_override=None, timeout=30,
+        accept="application/vnd.github+json"):
     """One API call. Returns (status, parsed-body-or-text). Raises GhFailure
     with a precise diagnosis; the token is redacted out of everything that
     can leak."""
-    tok = token if token is not None else token()
+    tok = token_override if token_override is not None else token()
     url = api_url() + path
     if query:
         url += "?" + urllib.parse.urlencode(query)
@@ -109,17 +110,17 @@ def patch(path, body=None, **kw):
 
 def get_issue(n):
     status, body = get("/repos/%s/issues/%s" % (repo(), n))
-    return body
+    return body or {}
 
 
 def issue_has_label(n, label):
     _status, body = get("/repos/%s/issues/%s" % (repo(), n))
-    return any(l.get("name") == label for l in body.get("labels", []))
+    return any(l.get("name") == label for l in (body or {}).get("labels", []))
 
 
 def list_issue_labels(n):
     _status, body = get("/repos/%s/issues/%s/labels" % (repo(), n))
-    return [l.get("name") for l in body]
+    return [l.get("name") for l in (body or [])]
 
 
 def branch_exists(name):
@@ -154,6 +155,7 @@ def list_prs(head=None, state="all"):
     items, page = [], 1
     while True:
         _status, batch = get("/repos/%s/pulls" % repo(), query=dict(query, page=page))
+        batch = batch or []
         items.extend(batch)
         if len(batch) < 100:
             return items
@@ -188,6 +190,7 @@ def list_runs(head_sha):
     while True:
         _status, batch = get("/repos/%s/actions/runs" % repo(),
                              query={"head_sha": head_sha, "per_page": 100, "page": page})
+        batch = batch or []
         items.extend(batch)
         if len(batch) < 100:
             return items
@@ -200,4 +203,4 @@ def get_file(ref, path):
     _status, body = get("/repos/%s/contents/%s" % (repo(), urllib.parse.quote(path)),
                         query={"ref": ref})
     import base64
-    return base64.b64decode(body.get("content", "")).decode("utf-8", "replace")
+    return base64.b64decode((body or {}).get("content", "")).decode("utf-8", "replace")

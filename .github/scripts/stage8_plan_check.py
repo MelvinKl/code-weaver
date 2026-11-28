@@ -10,7 +10,7 @@ the guard allows no file at all.
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cwlib import guard
 from cwlib import stage
 from cwlib import state
@@ -23,6 +23,7 @@ def body(resolved):
     issue_number = state.read("ISSUE_NUMBER", "")
     ctx = {
         "kind": "plan-check",
+        "identity": STAGE,
         "baseline": state.read("STAGE_TIP_PLAN", "HEAD"),
         "requirements_dir": resolved["requirements-dir"].rstrip("/"),
         "plan_dir": plan_dir,

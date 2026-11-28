@@ -234,6 +234,7 @@ jobs:
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
+          if-no-files-found: always
 
       - name: Relay the trigger state into the job outputs
         shell: bash

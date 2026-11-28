@@ -12,10 +12,6 @@ stopped).
 """
 from . import state
 
-COST_FIELDS = (("input", "input"), ("output", "output"),
-               ("cacheRead", "cache_read"), ("cacheWrite", "cache_write"))
-
-
 def _cost_table():
     """The cost table of the run's provided model configuration, keyed by
     'provider/model'."""
