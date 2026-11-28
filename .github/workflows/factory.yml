@@ -136,6 +136,7 @@ jobs:
     timeout-minutes: 480
     outputs:
       ai-branch: ${{ steps.relay.outputs.ai-branch }}
+      trigger-status: ${{ steps.relay.outputs.trigger-status }}
     env:
       GH_TOKEN: ${{ secrets.GH_TOKEN }}
       CW_EXT_ENV: ${{ secrets.CW_EXT_ENV }}
@@ -205,7 +206,6 @@ jobs:
           echo "the runtime tree is materialised in the runner's temp dir: $(find "$DEST" -type f | wc -l) file(s)"
 
       - name: Checkout the target repo
-        shell: bash
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
@@ -222,15 +222,13 @@ jobs:
         run: |
           echo "stashing the runtime tree for every later stage job"
       - name: Upload the trigger's artifacts (the cumulative run state and the runtime tree)
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
       - name: Upload the stashed runtime tree
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -276,13 +274,11 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-runtime
@@ -301,7 +297,6 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        shell: bash
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
@@ -320,21 +315,19 @@ jobs:
             echo "stashed the installed pi and the run's harness"
           fi
       - name: Upload the installed pi runtime
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
-          if-empty: always
+          if-no-files-found: always
       - name: Upload the cumulative run state
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
 
   extract:
     name: 3 — requirement-extraction
@@ -351,19 +344,16 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
-        shell: bash
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -389,7 +379,6 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        shell: bash
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
@@ -399,13 +388,12 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage3_extract.py"
       - name: Upload the cumulative run state
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
 
   extract-check:
     name: 4 — requirement-check (guard)
@@ -422,19 +410,16 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
-        shell: bash
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -460,7 +445,6 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        shell: bash
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
@@ -470,13 +454,12 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage4_extract_check.py"
       - name: Upload the cumulative run state
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
 
   update:
     name: 5 — update
@@ -493,19 +476,16 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
-        shell: bash
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -531,7 +511,6 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        shell: bash
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
@@ -541,13 +520,12 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage5_update.py"
       - name: Upload the cumulative run state
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
 
   update-check:
     name: 6 — update-check (guard)
@@ -564,19 +542,16 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
-        shell: bash
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -602,7 +577,6 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        shell: bash
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
@@ -612,13 +586,12 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage6_update_check.py"
       - name: Upload the cumulative run state
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
 
   plan:
     name: 7 — plan
@@ -635,19 +608,16 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
-        shell: bash
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -673,7 +643,6 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        shell: bash
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
@@ -683,13 +652,12 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage7_plan.py"
       - name: Upload the cumulative run state
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
 
   plan-check:
     name: 8 — plan-check (guard)
@@ -706,19 +674,16 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
-        shell: bash
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -744,7 +709,6 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        shell: bash
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
@@ -754,13 +718,12 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage8_plan_check.py"
       - name: Upload the cumulative run state
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
 
   dependency-upgrade:
     name: 9 — dependency-upgrade
@@ -777,19 +740,16 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
-        shell: bash
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -815,7 +775,6 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        shell: bash
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
@@ -825,13 +784,12 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage9_dependency_upgrade.py"
       - name: Upload the cumulative run state
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
 
   implement:
     name: 10 — implement
@@ -848,19 +806,16 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
-        shell: bash
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -886,7 +841,6 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        shell: bash
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
@@ -896,13 +850,12 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage10_implement.py"
       - name: Upload the cumulative run state
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
 
   implement-check:
     name: 11 — implement-check (guard)
@@ -919,19 +872,16 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
-        shell: bash
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -957,7 +907,6 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        shell: bash
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
@@ -967,13 +916,12 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage11_implement_check.py"
       - name: Upload the cumulative run state
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
 
   test-review:
     name: 12 — test-and-review
@@ -990,19 +938,16 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
-        shell: bash
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -1028,7 +973,6 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        shell: bash
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
@@ -1038,13 +982,12 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage12_test_review.py"
       - name: Upload the cumulative run state
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
 
   pr-open:
     name: 13 — pr-open
@@ -1061,19 +1004,16 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
-        shell: bash
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -1099,7 +1039,6 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        shell: bash
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
@@ -1109,13 +1048,12 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage13_pr_open.py"
       - name: Upload the cumulative run state
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
 
   pr-gates:
     name: 14 — pr-gates
@@ -1132,19 +1070,16 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        shell: bash
         uses: actions/download-artifact@v4
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
-        shell: bash
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -1170,7 +1105,6 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        shell: bash
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
@@ -1180,13 +1114,12 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage14_pr_gates.py"
       - name: Upload the cumulative run state
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
 
   report:
     name: 15 — report
@@ -1203,14 +1136,12 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        shell: bash
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        shell: bash
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -1240,7 +1171,6 @@ jobs:
           printf 'ai-branch=%s\n' "$ref" >> "$GITHUB_OUTPUT"
           echo "the report job checks out ref ${ref}"
       - name: Checkout the probe-decided ref
-        shell: bash
         continue-on-error: true
         uses: actions/checkout@v4
         with:
@@ -1251,10 +1181,9 @@ jobs:
         run: |
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage15_report.py"
       - name: Upload the cumulative run state
-        shell: bash
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
-          if-empty: always
+          if-no-files-found: always
