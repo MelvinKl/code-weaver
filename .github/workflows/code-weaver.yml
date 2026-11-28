@@ -44,7 +44,7 @@ jobs:
       llm-model: inkling-2-mini
       git-author-name: Melvin Klein
       git-author-email: 70433111+MelvinKl@users.noreply.github.com
-    env:
+    secrets:
       GH_TOKEN: ${{ secrets.GH_TOKEN }}
       CW_MODELS: ${{ vars.CW_MODELS }}
       CW_SETTINGS: ${{ vars.CW_SETTINGS }}
