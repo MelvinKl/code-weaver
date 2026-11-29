@@ -15,6 +15,12 @@ Every completed implementation step is committed and pushed on the AI
 branch before the next step starts. The stage's completion log tracks the
 plan's steps: "step <done>/<total> of the plan done; <remaining> step(s)
 remain" — and no "stage complete" is printed while any step remains open.
+
+Only the plan file's **Steps** checklist counts as the plan — the acceptance
+criteria (and any other checklist sections) carried by the same file are
+context, never steps. A completed step whose changes are already on the
+branch (the tree is clean) commits nothing rather than crashing on the
+empty commit.
 """
 import os
 import re
@@ -33,6 +39,22 @@ STAGE = "implement"
 
 OPEN = re.compile(r"^- \[ \] ", re.M)
 DONE = re.compile(r"^- \[[xX]\] ", re.M)
+TOTAL = re.compile(r"^- \[[ xX]\] ", re.M)
+STEPS_HEADING = re.compile(r"^##\s+Steps\b", re.M | re.I)
+NEXT_HEADING = re.compile(r"^##\s+\S", re.M)
+
+
+def _steps_section(text):
+    """The plan file's Steps section only. The acceptance criteria (and any
+    other checklist sections) carried by the same file are context, never
+    steps. Where the plan carries no Steps heading the whole file is the
+    section — a plan without structure is still a plan."""
+    header = STEPS_HEADING.search(text)
+    if not header:
+        return text
+    rest = text[header.end():]
+    end = NEXT_HEADING.search(rest)
+    return rest[:end.start()] if end else rest
 
 
 def read_plan(resolved):
@@ -41,11 +63,12 @@ def read_plan(resolved):
     if not os.path.isfile(pf):
         return None
     text = open(pf, "r", encoding="utf-8").read()
-    total = len(re.findall(r"^- \[[ xX]\] ", text, re.M))
-    open_steps = len(OPEN.findall(text))
-    done_steps = len(DONE.findall(text))
+    section = _steps_section(text)
+    total = len(TOTAL.findall(section))
+    open_steps = len(OPEN.findall(section))
+    done_steps = len(DONE.findall(section))
     first_open = None
-    for line in text.splitlines():
+    for line in section.splitlines():
         if line.startswith("- [ ] "):
             first_open = line[6:]
             break
@@ -55,13 +78,22 @@ def read_plan(resolved):
 
 def mark_step_done(pf, step_text):
     text = open(pf, "r", encoding="utf-8").read()
-    lines = text.splitlines()
+    header = STEPS_HEADING.search(text)
+    start = header.end() if header else 0
+    tail_start = len(text)
+    if header:
+        end = NEXT_HEADING.search(text, header.end())
+        if end:
+            tail_start = end.start()
+    body = text[start:tail_start]
+    lines = body.splitlines(keepends=True)
     for i, line in enumerate(lines):
-        if line.startswith("- [ ] ") and line[6:] == step_text:
+        stripped = line.rstrip("\r\n")
+        if stripped.startswith("- [ ] ") and stripped[6:] == step_text:
             lines[i] = line.replace("- [ ] ", "- [x] ", 1)
             break
     with open(pf, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
+        f.write(text[:start] + "".join(lines) + text[tail_start:])
 
 
 def work(resolved, plan, all_steps):
@@ -214,16 +246,27 @@ def body(resolved):
         else:
             step_log(new_plan)
             # every completed implementation step is committed and pushed on
-            # the AI branch before the next step starts
-            gitx.commit(os.environ.get("GITHUB_WORKSPACE"),
-                        "code-weaver: issue %s — %s"
-                        % (state.read("ISSUE_NUMBER", ""),
-                           (new_plan["first_open"] or "step")[:60]),
-                        identity=STAGE)
-            branch = state.read("AI_BRANCH", "")
-            if branch:
-                gitx.push(os.environ.get("GITHUB_WORKSPACE"), "origin", branch,
-                          identity=STAGE)
+            # the AI branch before the next step starts — a completed step
+            # whose changes are already on the branch commits nothing: a
+            # clean tree is not an error worth failing the stage on
+            try:
+                dirty = gitx.git(["status", "--porcelain"],
+                                 cwd=os.environ.get("GITHUB_WORKSPACE")).strip()
+            except gitx.GitFailure:
+                dirty = ""
+            if dirty:
+                gitx.commit(os.environ.get("GITHUB_WORKSPACE"),
+                            "code-weaver: issue %s — %s"
+                            % (state.read("ISSUE_NUMBER", ""),
+                               (new_plan["first_open"] or "step")[:60]),
+                            identity=STAGE)
+                branch = state.read("AI_BRANCH", "")
+                if branch:
+                    gitx.push(os.environ.get("GITHUB_WORKSPACE"), "origin", branch,
+                              identity=STAGE)
+            else:
+                logx.stage_log(STAGE, "no working-tree changes to commit — "
+                                      "the per-step commit is skipped")
         if new_plan["open"] == 0:
             # only when the plan file has no open step left does the stage log
             # the all-steps-done line

@@ -142,3 +142,19 @@ Feature: Implementation
     And no "stage complete" is printed by the implement stage while any step of its plan remains open
     And only when the plan file has no open step left does the stage log the all-steps-done line with the plan's total step count — the only line the stage prints that calls the stage complete
     And the single-call stages keep the plain "clean — stage complete" line — the per-step completion label is the implement stage's own, the shared loop not forcing one wording on every caller
+
+  @implement
+  Scenario: Only the Steps checklist counts as open plan steps
+    Given a plan file whose Steps section has every step marked done
+    And the same file carries unchecked acceptance-criteria checkboxes
+    When the implement stage reads the plan
+    Then the stage completes as a satisfied no-op — no pi call is spent
+    And the unchecked acceptance-criteria lines do not count as open steps
+
+  @implement
+  Scenario: A per-step iteration with no working-tree changes commits nothing
+    Given the plan still has open steps after a completed step is committed and pushed
+    And the next iteration's pi call changes no working-tree file
+    When the implement stage commits that iteration's work
+    Then the stage skips the empty commit instead of failing
+    And the iteration is logged as a no-op with no commit or push of the empty iteration

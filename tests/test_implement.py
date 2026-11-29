@@ -727,3 +727,110 @@ def test_the_implement_stages_completion_log_tracks_the_plans_steps():
     check("all 3 steps of the plan done" in log,
           "the all-steps-done line is logged only when no open step remains")
     check_eq(runner.read_state("STAGE_IMPLEMENT_STATUS"), "complete")
+
+
+def _plan_with_acceptance_criteria(steps, done=0):
+    lines = ["# 7 — make the thing", "", "## Acceptance criteria", ""]
+    for i, s in enumerate(steps):
+        lines.append("- [ ] %s" % s)
+    lines += ["", "## Steps", ""]
+    for i, s in enumerate(steps):
+        mark = "x" if i < done else " "
+        lines.append("- [%s] %s" % (mark, s))
+    return "\n".join(lines) + "\n"
+
+
+def test_acceptance_criteria_checkboxes_do_not_count_as_open_steps():
+    """implement.feature::Only the Steps checklist counts as open plan steps
+
+    Given a plan file whose Steps section has every step marked done
+    And the same file carries unchecked acceptance-criteria checkboxes
+    When the implement stage reads the plan
+    Then the stage completes as a satisfied no-op — no pi call is spent
+    And the unchecked acceptance-criteria lines do not count as open steps"""
+    steps = ["step one", "step two", "step three"]
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": _plan_with_acceptance_criteria(steps, done=3),
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 1, "reply": "", "usage": {"input_tokens": 1, "output_tokens": 0}},
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check_eq(rc, 0, "the stage completes as a satisfied no-op")
+    check_eq(runner.read_state("STAGE_IMPLEMENT_STATUS"), "complete")
+    check_eq(scripted.calls(), 0,
+             "no pi call is spent — the acceptance criteria do not count as steps")
+
+
+def test_mark_step_done_only_flips_a_steps_section_step():
+    """implement.feature::Only the Steps checklist counts as open plan steps
+
+    Given a plan file whose Steps section carries steps alongside unchecked acceptance-criteria checkboxes
+    When the stage marks a step done in the plan file
+    Then the Steps section line is marked done
+    And the unchecked acceptance-criteria lines are left untouched"""
+    steps = ["step one", "step two"]
+    runner, fakegit, fakegh = _runner()
+    stage10 = stage_module("stage10_implement")
+    pf = os.path.join(runner.workspace, "plans", "7.md")
+    with open(pf, "w", encoding="utf-8") as f:
+        f.write(_plan_with_acceptance_criteria(steps, done=0))
+    stage10.mark_step_done(pf, "step one")
+    text = open(pf, encoding="utf-8").read()
+    ac, steps_section = text.split("## Steps", 1)
+    for line in ac.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("- ["):
+            check(stripped == "- [ ] step one" or stripped == "- [ ] step two",
+                  "the unchecked acceptance-criteria lines are left untouched (%r)" % stripped)
+    check("- [x] step one" in steps_section,
+          "the Steps section line is marked done")
+    check("- [x] step two" not in steps_section and "- [ ] step two" in steps_section,
+          "only the named step is marked done")
+    runner.stop()
+
+
+def test_a_clean_per_step_iteration_commits_nothing():
+    """implement.feature::A per-step iteration with no working-tree changes commits nothing
+
+    Given the plan still has open steps after a completed step is committed and pushed
+    And the next iteration's pi call changes no working-tree file
+    When the implement stage commits that iteration's work
+    Then the stage skips the empty commit instead of failing
+    And the iteration is logged as a no-op with no commit or push of the empty iteration"""
+    steps = ["step one", "step two", "step three", "step four"]
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": _plan(steps),
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    runner.write_state("CONFIG_FASTMODE-THRESHOLD", "1")
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        # iteration 1: the model returns a reply but changes no working-tree file
+        {"exit": 0, "reply": "nothing done",
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+        # iteration 2: every step is worked and marked done
+        {"exit": 0, "reply": "done",
+         "write": {"plans/7.md": _plan(steps, done=4)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check_eq(rc, 0, "a clean per-step iteration is not a crash")
+    work_commits = [c for c in fakegit.commits.values()
+                    if "code-weaver: issue 7" in c["message"]]
+    check_eq(len(work_commits), 1,
+             "the clean iteration is logged and skipped — no empty commit is "
+             "recorded (%d commits)" % len(work_commits))
+    log = runner.read_state("stage-log-implement", "")
+    check("no working-tree changes to commit" in log,
+          "the iteration is logged as a no-op (%r)" % log)
+    check("origin/ai/code-weaver/7" in fakegit.remotes,
+          "the real per-step commit is still pushed")
