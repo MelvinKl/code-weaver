@@ -1,15 +1,4 @@
-# requirements/labeled-only-trigger.feature
-# Issue 20 — the code-weaver trigger (on.issues.types) should be set to
-# "labeled" only, both in the README's consumption example and in the
-# version this repo deploys on itself (.github/workflows/code-weaver.yml).
-# Consequence: opening or editing issues no longer fires the workflow —
-# only a label addition (and manual dispatch) does.
-
 Feature: Labeled-only factory trigger
-  As a maintainer of a target project
-  I want the code-weaver workflow to fire only when the trigger label is added
-  so that opening or editing issues no longer spawns idle factory runs
-
   Background:
     Given the code-weaver repo's own consumer workflow .github/workflows/code-weaver.yml
     And the README's "Consume it (by ref)" example of a target code-weaver workflow
@@ -32,4 +21,4 @@ Feature: Labeled-only factory trigger
     And the factory is configured with the default label "code-weaver"
     When a label other than "code-weaver" is added to an issue
     Then the code-weaver workflow fires for that event
-    And the trigger stage finds no "ai-requirements" label and stays idle
+    And the trigger stage finds that the added label is not the trigger label "code-weaver" and stays idle

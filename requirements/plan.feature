@@ -1,24 +1,13 @@
-# requirements/plan.feature
-# Factory stages 6 + 7 — one Jira-ticket-style plan per issue, at
-# plans/<issue_number>.md; the planner is told which requirement files
-# changed and what those changes are (the whole oracle is not handed to
-# it); the guard verifies only that one plan file changed.
-
 Feature: Planning
-  As the factory
-  I want the accepted requirements planned in a Jira-ticket-style markdown
-  plan per issue
-  so that the implementation follows an explicit, reviewable design
-  and each run resumes from where a previous run left off
 
   Background:
-    Given the requirement-check stage passed
+    Given the update-check stage passed
 
   @plan
   Scenario: The plan lives at plans/<issue_number>.md
     Given a run for issue N
     When the plan stage runs pi with the plan prompt template
-    Then the plan is written to plans/N.md under the configured PLAN_DIR
+    Then the plan is written to plans/N.md under the configured plan-dir
     And the plan stage writes exactly one file for the issue
 
   @plan
@@ -70,10 +59,10 @@ Feature: Planning
     Given the plan stage wrote files
     When the plan-check stage runs
     Then only plans/N.md has changed
-    And any other change is reverted and the plan stage re-runs
+    And any other change is reverted by the guard's pi repair call — the plan stage is not re-run
 
   @plan
-  Scenario: The plan may return omit creating a plan file when there is nothing to do
+  Scenario: The plan may return without creating a plan file when there is nothing to do
     Given the requirements are already fullfilled by the current code-base
     When the plan-check stage runs
     Then no plans/N.md file is created

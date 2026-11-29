@@ -1,13 +1,4 @@
-# requirements/safety.feature
-# Secrets handling, branch hygiene, mandatory loop caps, audit trail,
-# the README's prominent warning to use the factory in private repos only
-# (issue 77 — anyone who can create/tag issues can start runs that consume
-# tokens and create cost for the repo).
-
 Feature: Secrets and safety
-  As the operator of the factory
-  I want the factory to be safe by default
-  so that automated AI work can never compromise the target repo or run away
 
   @safety
   Scenario: GH_TOKEN is repo-scoped and never committed
@@ -100,7 +91,7 @@ Feature: Secrets and safety
   @safety
   Scenario: Every stage job of the pipeline trusts the workspace for git before any later step runs git in it
     Given a runner whose workspace the runner process does not own (a re-provisioned runner, a squashed share mount)
-    And the checkout step's safe.directory shim lives in a temporary HOME that exists for that step alone
+    And the workspace trust happens at stage entry
     When a later step of the job runs git against the workspace — the stage's branch cut, fetch, commit or push
     Then that step's git reads the workspace's safe.directory entry from the runner user's own global git configuration
     And a stage script's git children carry the workspace's safe.directory entry in their own managed environment, beside the runner user's home and the current working directory

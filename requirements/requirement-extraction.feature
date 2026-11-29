@@ -1,13 +1,4 @@
-# requirements/requirement-extraction.feature
-# Factory stages 3 + 4 — derive the delta requirements from the project itself
-# (arc42 markdown files + git diff + docs/README) and write them as Gherkin.
-# The oracle reaches the extractor as its directory, not a file list: pi
-# decides for itself which oracle files the delta touches.
-
 Feature: Requirement extraction
-  As the factory
-  I want to derive the delta requirements from the target project itself
-  so that the requirements are grounded in the project's current state instead of being invented
 
   Background:
     Given pi is installed and configured for the run by the setup-pi stage
@@ -34,7 +25,7 @@ Feature: Requirement extraction
   Scenario: Requirements are written as Gherkin files
     Given the extraction stage produced delta requirements
     When pi writes the requirements
-    Then the requirements land as .feature files under the configured REQUIREMENTS_DIR
+    Then the requirements land as .feature files under the configured requirements directory
     And every changed file is valid, parseable Gherkin
 
   @extraction
@@ -54,7 +45,7 @@ Feature: Requirement extraction
 
   @extraction
   Scenario: An issue body with already existing requirements does not produce invented requirements
-    Given the requiremetns in the issue body are already present
+    Given the requirements in the issue body are already present
     And the target project has a requirements directory
     When the extraction stage runs
     Then no requirement file is written
@@ -68,11 +59,6 @@ Feature: Requirement extraction
     And no duplicate requirement files fork
 
   Scenario: The extraction prompt names the oracle directory; pi picks the relevant files
-    # the prompt used to hand the whole oracle as an expanded file list — the
-    # extractor now only learns where the oracle lives and decides for itself
-    # which files the delta touches; a directory is still never an @-argument
-    # (pi's @-argument handling reads files — a directory there crashes pi
-    # with EISDIR)
     Given the extraction stage assembles the pi call for the derivation
     When the call's instructions and @-file arguments are read
     Then the instructions name the requirements directory as the oracle's location
@@ -94,8 +80,6 @@ Feature: Requirement extraction
     And the stated number of scenarios equals the number of scenarios the tree holds
 
   Scenario: An empty model response does not consume the loop budget
-    # a wedged or silent model must not burn a bounded-loop iteration the
-    # guard could only trivially pass; the retry tolerance is itself bounded
     Given a generation loop bounded by the loop cap
     When the model returns no output and changes no file
     Then the same iteration is retried without counting against the cap

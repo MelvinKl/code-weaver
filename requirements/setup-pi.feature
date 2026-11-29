@@ -1,18 +1,4 @@
-# requirements/setup-pi.feature
-# Factory stage 2 — the setup-pi stage installs pi and configures it for
-# this workflow run. The run's pi harness is provided per run — all pi
-# configurations are set by env vars: the model configuration, the
-# additional packages (an empty or absent provider leaves pi without
-# additional packages), the MCP configuration and the extension's
-# environment variables, each via the GitHub secret the consumer
-# workflow's secrets block carries as the element's provider (issue 147
-# removed the repo's .pi directory — a named repo file is no longer a
-# provider of any harness element).
-
 Feature: The setup-pi stage installs and configures pi for the run
-  As a maintainer of a target project
-  I want the setup-pi stage to install pi and configure it for each workflow run
-  so that the run's pi harness — models, packages, MCP, the extension's environment — is provided per run via a GitHub secret
 
   @setup
   Scenario: The setup stage installs pi for the run
@@ -50,7 +36,7 @@ Feature: The setup-pi stage installs and configures pi for the run
   @setup
   Scenario: The setup stage verifies the pi it installed actually works
     Given the setup stage installed pi and wrote the run's provided harness
-    When the setup stage runs a headless smoke check with pi --print against the selected LLM_MODEL
+    When the setup stage runs a headless smoke check with pi --print against the selected llm-model
     Then the stage exits 0 only if the installed pi reaches the backend the stage configured with that model and answers
 
   @setup

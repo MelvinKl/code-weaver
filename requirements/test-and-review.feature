@@ -1,11 +1,4 @@
-# requirements/test-and-review.feature
-# Factory stages 10 + 11 — Gherkin scenarios as executable acceptance tests,
-# plus the self-correcting fix loop (bounded).
-
 Feature: Test and review loop
-  As the factory
-  I want the built code tested against the Gherkin requirements and reviewed
-  so that nothing is proposed for merge that does not fulfil the requirements
 
   Background:
     Given the implement-check stage passed
@@ -49,8 +42,8 @@ Feature: Test and review loop
 
   @review @safety
   Scenario: The fix loop is bounded by MAX_LOOPS
-    Given MAX_LOOPS is non-zero
-    And the fix loop has run MAX_LOOPS iterations
+    Given max-loops is non-zero
+    And the fix loop has run max-loops iterations
     When the problems are still not zero
     Then the pipeline stops with a failure report listing the unfulfilled scenarios
 

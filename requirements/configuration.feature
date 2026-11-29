@@ -1,30 +1,24 @@
-# requirements/configuration.feature
-# The full configurable surface (plan §11): every setting has a default
-# and can be overridden per target repo via workflow inputs.
-
 Feature: Configuration surface
-  As a maintainer of a target project
-  I want every factory setting configurable per target repo
-  so that one factory fits different projects without forking the code
 
   @config
   Scenario: The trigger label is configurable
-    Given the default LABEL is "code-weaver"
-    When a target sets LABEL to another value
+    Given the default label input is "code-weaver"
+    When a target sets label to another value
     Then the factory triggers on the target's value instead
 
   @config
   Scenario: The target branch is configurable
-    Given the default TARGET_BRANCH is "main"
-    When a target sets TARGET_BRANCH to "develop"
+    Given the default target-branch input is "main"
+    When a target sets target-branch to "develop"
     Then the PR is opened against develop
 
   @config
   Scenario: The git author is configurable
-    Given the GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL are set 
-    Then all git actions use those values (pi invocations and deterministic invocations through helper functions)
+    Given the run's extension env provider carries GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL
+    When the run commits its stage work on the AI branch
+    Then all git actions use that identity (pi invocations and deterministic invocations through helper functions)
+    And where the provider is empty or absent, the run's commit identity is whatever the runner's own git configuration provides
 
-  
   @config
   Scenario: Additional env vars are configurable
     Given the extension's environment variables are provided as a GitHub secret in ".env" style
@@ -32,16 +26,16 @@ Feature: Configuration surface
 
   @config
   Scenario: The artefact directories are configurable
-    Given the defaults are REQUIREMENTS_DIR requirements/, PLAN_DIR plans/ and DOC_DIR docs/
+    Given the defaults are requirements-dir requirements/, plan-dir plans/ and doc-dir docs/
     When a target overrides any of them
     Then the factory reads and writes under the overridden paths
-    And the guard-rail allowed sets follow the overridden paths as well as the prompts.
+    And the guard-rail allowed sets follow the overridden paths as well as the prompts
 
   @config
   Scenario: Which configured model is used is adjustable
     Given the run's provided model configuration lists several models
-    And the default LLM_MODEL is "Qwen3.8"
-    When a target sets LLM_MODEL to another already-configured model
+    And the default llm-model input is "Qwen3.8"
+    When a target sets llm-model to another already-configured model
     Then every pi invocation in the pipeline uses that model
     And the backend configuration itself is unchanged
 
@@ -54,22 +48,22 @@ Feature: Configuration surface
 
   @config
   Scenario: The loop caps are configurable
-    Given the default is MAX_LOOPS 25
+    Given the default is max-loops 25
     When a target lowers or raises it
     Then every bounded loop in the pipeline uses the target's values
 
   @config
   Scenario: A loop cap of 0 means no cap
-    Given the default is MAX_LOOPS 25
-    When a target sets MAX_LOOPS to 0
+    Given the default is max-loops 25
+    When a target sets max-loops to 0
     Then the guard repair, review-fix and gate-fix loops run without a loop-count limit
     And the resolved configuration records the removed caps
 
   @config
   Scenario: The pi call time cap is a configurable workflow input
-    Given the factory's reusable workflow declares the PI_TIMEOUT input as a string
+    Given the factory's reusable workflow declares the pi-timeout input as a string
     And its default is "21600"
-    When a target sets PI_TIMEOUT to another number of seconds
+    When a target sets pi-timeout to another number of seconds
     Then every pi invocation in the pipeline runs under the target's value
     And a consumer that leaves the input undeclared keeps the current 360 minute cap
 
@@ -86,7 +80,7 @@ Feature: Configuration surface
   Scenario: The fastmode threshold is a configurable workflow input
     Given the default fastmode threshold is 5 steps
     When a target sets the fastmode threshold to another number of steps
-    Then the implement stage compares the plan's step count against the target's value
+    Then the implement stage compares the plan's open step count against the target's value
     And a consumer that leaves the input undeclared keeps the default of 5
 
   @config @safety
@@ -99,7 +93,8 @@ Feature: Configuration surface
     Examples:
       | violation |
       | a job timeout that is not a number of minutes |
-      | a PI_TIMEOUT and job-timeout pair with no headroom between them — the job timeout does not exceed the resolved pi call cap (the declared pi-timeout value, or the 21600 default where undeclared) by at least the headroom the stage's non-call work needs (the declared job-timeout value, or the "480" default where undeclared) |
+      | a pi-timeout that is not a number of seconds |
+      | a pi-timeout and job-timeout pair with no headroom between them — the job timeout does not exceed the resolved pi call cap (the declared pi-timeout value, or the 21600 default where undeclared) by at least the headroom the stage's non-call work needs (the declared job-timeout value, or the "480" default where undeclared) |
 
   @config
   Scenario: The resolved settings ride the resolved-configuration record
@@ -117,7 +112,7 @@ Feature: Configuration surface
 
   @config
   Scenario: The AUTO_UPDATE setting is configurable
-    Given the default for the AUTO_UPDATE setting is true
+    Given the default for the auto-update setting is true
     When a target turns it off via its workflow inputs
     Then the run's pipeline runs without the update stage
     And the run's stages, pull request and final status report are unchanged by the stage's absence
@@ -151,8 +146,8 @@ Feature: Configuration surface
     Given the model backend process is recreated while a stage's pi call is in flight
     And the call's stream closes with nothing delivered
     When the stage classifies the call's non-zero exit
-    Then it retries the iteration, consuming the budget
-    And only a failure that produced output fails the stage
+    Then it retries the same iteration without counting it against the loop cap — the retry tolerance is itself bounded
+    And only a failure that produced output fails the stage — an empty response fails the stage only when the bounded retry tolerance is exhausted
 
   @config
   Scenario: An optional extra-instructions env var is appended to every instruction prompt

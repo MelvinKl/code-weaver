@@ -1,15 +1,4 @@
-# requirements/guard-rail.feature
-# Factory stages 5, 7, 9 — plus the update stage's check — the shared
-# "only X changed" check:
-# collect working-tree changes since the baseline, compare them against the
-# per-stage file set, and repair a violation with a pi call — the off-limits
-# files named, told to be reverted, the stage's own work told to stay valid —
-# instead of reverting by git and restarting the stage.
-
 Feature: Only-X-changed guard-rail
-  As the factory
-  I want every generation stage checked against its allowed file set
-  so that a stage that leaks changes elsewhere is repaired by a pi call
 
   Background:
     Given a baseline git ref was recorded before the stage ran
@@ -20,7 +9,7 @@ Feature: Only-X-changed guard-rail
     Given the requirement-extraction stage only touched files under requirements/
     When the requirement-check stage compares the working tree against the baseline
     Then the check reports OK
-    And the pipeline proceeds to the update stage and then to the plan stage
+    And the pipeline proceeds to the update stage, the update-check and then the plan stage
 
   @guard
   Scenario: A leaking stage is repaired by a pi call, not restarted
@@ -31,16 +20,16 @@ Feature: Only-X-changed guard-rail
     And the call instructs pi to revert the changes to the named files
     And the call instructs pi to keep the stage's own work valid against the task its initial instructions gave it
     And the allowed changes under requirements/ stay intact
-    And a clean re-check lets the pipeline proceed to the update stage and then to the plan stage without re-running the extraction stage
+    And a clean re-check lets the pipeline proceed to the update stage, the update-check and then the plan stage without re-running the extraction stage
 
   @guard
   Scenario: The allowed file set is per-stage
     Given the pipeline defines an allowed file set per check stage
     Then the requirement-check allows only requirements/
     And the update-check allows only requirements/
-    And the plan-check allows only plans/
-    And the implement-check allows everything except requirements/ and the other issues' plans
-    And the implement-check does not allow requirements/
+    And the plan-check allows only the issue's own plan file
+    And the implement-check runs inverted-allow: the requirements dir and the plan dir are the denied set
+    And the implement-check re-allows exactly the current issue's plan file and pycache at any depth
 
   @guard
   Scenario: A requirement edited during implementation is reverted in place
@@ -53,7 +42,7 @@ Feature: Only-X-changed guard-rail
   Scenario: Guard repairs are capped
     Given the loop caps are non-zero
     And the same generation stage keeps leaking the same off-limits file
-    When the guard's repair call runs MAX_LOOPS times without clearing the violation
+    When the guard's repair call runs max-loops times without clearing the violation
     Then the pipeline stops with a failure report listing the violations
 
   @guard

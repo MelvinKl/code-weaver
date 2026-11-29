@@ -1,11 +1,4 @@
-# requirements/trigger.feature
-# Factory stage 1 — what starts the pipeline, and for which issue.
-
 Feature: Factory trigger
-  As a maintainer of a target project
-  I want the factory to start when I tag an issue with the requirements label
-  so that I can kick off the whole pipeline with a single label change
-
   Background:
     Given the target repo has installed the code-weaver workflow
     And the workflow references the factory as a reusable workflow
@@ -33,7 +26,7 @@ Feature: Factory trigger
   @trigger
   Scenario: A manual dispatch processes a named issue
     Given no issue label is present
-    When the workflow is dispatched with issue_number "42"
+    When the workflow is dispatched with the input "issue-number" set to "42"
     Then the factory runs for issue 42
 
   @trigger @safety
@@ -42,13 +35,12 @@ Feature: Factory trigger
     When the factory's trigger stage starts
     Then the stage fails before any checkout or issue work
     And the failure message names <diagnosis>
-
     Examples:
-      | state                                          | diagnosis                                        |
-      | the GH_TOKEN secret is not set                   | the secret is empty                              |
-      | the GH_TOKEN secret holds an expired token      | the token is rejected by GitHub                  |
-      | the GH_TOKEN token has no access to the repo    | the token authenticates but cannot read the repo |
-      | the runner is missing a required tool           | the missing tool is named                        |
+      | state                                       | diagnosis                                        |
+      | the GH_TOKEN secret is not set              | the secret is empty                              |
+      | the GH_TOKEN secret holds an expired token  | the token is rejected by GitHub                  |
+      | the GH_TOKEN token has no access to the repo | the token authenticates but cannot read the repo |
+      | the runner is missing a required tool        | the missing tool is named                        |
 
   @trigger @safety
   Scenario: Re-entrant runs on the same issue do not duplicate work
@@ -78,8 +70,8 @@ Feature: Factory trigger
     Given the trigger's resolve-the-called-version step fetches and parses the consumer's workflow at the run's base ref
     When the trigger stage records the run's state for a consumer whose secrets block does (or does not) declare the extension-env provider
     Then the recorded state carries the provider-declaration flag — presence only, true where the block declares the provider
-    And the flag rides the trigger's artefact to every later stage job
-    And the per-job Read trigger state relay exports the flag into the job's environment like the other trigger-state keys
+    And the flag rides the trigger's artifact to every later stage job
+    And the per-job Relay the trigger state step exports the flag into the job's environment like the other trigger-state keys
     And no value of the provider appears in the recorded state — the workflow's text carries the secret's expression, never its content
 
   @trigger
@@ -88,4 +80,4 @@ Feature: Factory trigger
     When the trigger stage records the run's state
     Then the recorded state carries that the run is a brownfield run where the target's requirements dir is absent — a first-time run whose extraction derives the full requirement set from the project's existing code
     And the recorded state carries that the run is not a brownfield run where the target's requirements dir is present — the run works the issue's delta against the existing requirements
-    And the flag rides the trigger's artefact to the plan and the implement stages, which read it to scope the brownfield run
+    And the flag rides the trigger's artifact to the plan and the implement stages, which read it to scope the brownfield run

@@ -1,26 +1,4 @@
-# requirements/project-dependencies.feature
-# The target project's dependencies — the pipeline step that installs
-# them. The factory's pipeline installs pi itself (stage 2) and
-# configures the run's pi harness (models, settings, mcp, the
-# extension's environment), but it carries no step that installs the
-# TARGET PROJECT's own dependencies, and the README carries no
-# instructions for adding such a step. This file covers the way to add
-# the step, where the declared step runs in the run, that a target
-# without one is unchanged, and the README's instructions for it.
-# Issue 18 delta — the file's topic gains a second mechanism: the
-# factory's pipeline runs a dependency-upgrade stage that upgrades the
-# project's dependencies to newer versions — default on, configurable
-# off through the consumer workflow (like max-loops), without breaking
-# the project's current functionality. The file now also covers that the
-# upgrade stage is part of the pipeline and runs before the
-# implementation stage, that it keeps the project's functionality
-# intact, and the README/arc42 documentation for it (the setting's
-# configurability lives in configuration.feature).
-
 Feature: A target can add the pipeline step that installs the project's dependencies
-  As a maintainer of a target project
-  I want a way to add the pipeline step that installs the project's dependencies to the factory's run
-  so that the factory's stages that work the project — the implementation, the target's test suite — run against an environment the project's dependencies are installed in
 
   @dependencies
   Scenario: The factory provides a way for a target to add a project-dependency-install step

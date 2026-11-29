@@ -1,0 +1,36 @@
+name: test-pipeline
+
+# The test pipeline: the main branch is gated on the repo's test suite — a
+# change pushed to main, and a pull request opened or updated against main,
+# both run the suite. The pipeline is self-contained in the repo it runs in
+# (like the release workflow): an actions/checkout, the Gherkin parser the
+# suite's parser-dependent scenarios assert present, and `make test` — no
+# external ref pinning. The jobs run on the "Linux" runner tag, the runner
+# the suite expects for the repo's structural tests. The suite itself never
+# shells out to a real git or pi binary: every stage's git and pi calls go
+# through the in-process fakes, and the only real command is the suite's own
+# `make test` driver over the target's fake workspace.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  test:
+    name: test suite
+    runs-on: Linux
+    steps:
+      - name: Checkout the repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Install the Gherkin parser
+        run: |
+          python3 -m venv .ci-venv
+          .ci-venv/bin/pip install gherkin-official==42.0.1
+      - name: Run the test suite
+        run: make test PY=.ci-venv/bin/python

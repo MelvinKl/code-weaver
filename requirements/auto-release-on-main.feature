@@ -1,36 +1,5 @@
-# requirements/auto-release-on-main.feature
-# Issue 21 — the release trigger and the tag scheme change together: a
-# change that lands on the main branch automatically publishes the next
-# version as a GitHub release, and that next version is the next single
-# increasing number (the old vX.Y.Z semver tags are gone from the release
-# flow), so a target never waits on a manual tag to pick up a factory change.
-# Issue 79 delta — a published release exposed two holes in that flow.
-# (1) A push to main whose only changed file is the consumer workflow
-# .github/workflows/code-weaver.yml changed nothing a published version
-# carries — a version is the factory workflow and its embedded runtime
-# tree, never the consumer's own workflow file — yet the flow spent a
-# release number on it. Such a push must publish no release: either the
-# flow checks the push's changed files before publishing, or the trigger
-# is adjusted so the change does not fire it. (2) The release notes'
-# "changed since" list was always empty — the range base fell back to
-# "the first commit" even for a release with a predecessor, and the
-# diff behind it printed nothing — so the notes must take the
-# predecessor release as their range base, list the real changes since
-# it, and never print an empty list for a release that publishes
-# changes.
-# Issue 18 delta — the release changelog's form: the notes'
-# changed-since list becomes a table with one row per commit in the
-# branch since the previous release, each row carrying the commit's
-# title, its author, its hash and its datetime. The two issue-79 notes
-# scenarios are updated in place to the table form; their range-base
-# rules (predecessor release, first commit without one, never empty)
-# stay.
-
 @issue-21 @auto-release
 Feature: Automatic release on main branch changes
-  As a maintainer of the code-weaver repo
-  I want a change that lands on the main branch to publish a new version automatically
-  so that targets never wait on a manual tag to pick up a factory change
 
   @issue-21 @auto-release
   Scenario: A change on main automatically releases a new version

@@ -1,75 +1,4 @@
-# requirements/reuse-by-ref.feature
-# The crux: factory code lives in the code-weaver repo and is referenced by ref —
-# the reusable workflow (self-contained: its stage steps are inlined in the
-# workflow file) and the runtime tree its steps execute, in the same repo.
-# Update = a one-line ref bump in the target repo, never copy-paste.
-# Issue 60 delta — the reusable workflow's own composite-action references
-# were relative paths, which the runner resolves against the CALLING repo's
-# checkout: a target whose tree holds no copy of the factory's actions
-# crashes at the first such step ("Can't find 'action.yml' ..."). Fully
-# qualifying the refs would pin the workflow to action refs that only a
-# release-time rewrite of the workflow file could make consistent — a push
-# that updates a workflow file, which the publishing principal is refused.
-# So the actions were consolidated into the workflow: one file is one
-# version.
-# Single-pin delta — GitHub fetches only the called workflow's file, and
-# the called ref is not visible to the run's jobs; the old answer relayed
-# the ref as the factory-ref input (a second pin beside the consumer's
-# uses: line) and had each stage job clone the factory repo at it. The
-# restored-and-improved rewrite carries the answer in the file: the
-# runtime tree (the .github scripts, the stage scripts, the pi prompt
-# templates) is embedded in the workflow file, stage 1 materialises it,
-# and the trigger's artifact carries it to every later stage job — the
-# consumer's uses: ref is the only pin a run makes, and no run fetches
-# the factory repo. The rewrite is committed to main by the maintainer
-# (the `embed` make target), guarded by the embed's contract test, and
-# the release flow gates publication on its freshness — the publishing
-# principal still only pushes tag objects, never a workflow-file commit.
-# Dogfood delta — this repo is the factory project itself: a run
-# triggered in it checks and works the code of the repo it was
-# triggered in (the checkout is the triggered repo, never a clone of
-# the factory repo). Its consumer workflow pins the public release
-# line — a version tag of the MelvinKl line, the same shape its
-# external targets use: the dogfood exercises exactly the published
-# version the external targets get, so a broken release breaks the
-# dogfood visibly. The pin selects the machinery — the workflow file
-# and the runtime tree embedded in it (the tagged version; the embed's
-# contract test keeps that version fresh) — never the code a run
-# works. One tag per commit: the release flow's guard makes a re-run
-# at an unchanged HEAD publish nothing, so a number is never spent on
-# a duplicate.
-# Issue 100 delta — the single-pin rewrite stored the runtime tree in
-# the file as a base64 tarball: a binary payload in a file that must be
-# plain text, and the bloat that took the published file past its max
-# allowed size (500kb — 528kb when the issue was filed). The
-# scenarios' embed clauses are updated in place: the file keeps its
-# inlined stage steps, stores no binary content, and stays within the
-# max allowed size. How the runtime tree reaches the stage jobs is the
-# plan stage's question — the oracle no longer pins the tree to the
-# file. The one-ref version architecture is unchanged: the ref still
-# selects the published version — the file and the tree of that ref's
-# commit — and the consumer's uses: line stays the only pin.
-# Issue 104 delta — a factory run on a target repo that is DIFFERENT
-# from the factory's own repo crashed in its first job: the runtime-tree
-# fetch step (an actions/checkout of the factory repo at the called ref
-# into the runner's temp dir — a path outside the job's workspace)
-# failed with "Repository path ... is not under ...": the checkout
-# action refuses a different-repo checkout to a path outside the
-# workspace, while the same step passes in the factory's own repo (the
-# dogfood), where the checked-out repo is the triggered repo itself.
-# The empty stash starved the trigger's artifact, and every later stage
-# job died on a missing stashed runtime file. The delta pins the fetch
-# for the different-repo shape: the tree is fetched from the factory
-# repo at the called ref into the runner's temp dir without the fetch
-# failing, the trigger's artifact carries the stashed tree to every
-# later stage job, and no stage job dies on a missing stashed runtime
-# file. The one-ref architecture is unchanged — the consumer's uses:
-# line stays the only pin.
-
 Feature: Reuse by ref, never copy-paste
-  As a maintainer of a target project
-  I want the factory code to live in the code-weaver repo and be referenced by ref
-  so that factory upgrades are a one-line ref bump with zero drift
 
   @reuse
   Scenario: The factory is invoked as a reusable workflow
@@ -115,7 +44,7 @@ Feature: Reuse by ref, never copy-paste
     Given the triggered repo is the factory project itself
     When a stage job starts
     Then the run's workflow file is the public release the dogfood pins — the factory workflow at a version tag of the MelvinKl line, never a clone of the factory repo at a second ref
-    And each stage job materialises the runtime tree of the pinned version — the tagged version's tree, kept consistent with the file by the release flow's publication gate — and runs its stage steps from that copy
+    And each stage job materialises the runtime tree of the pinned version — the tagged version's tree, kept consistent with the file by the release flow's structure gate — and runs its stage steps from that copy
     And the code the run works is the triggered repo's own — the pin selects the machinery (the file and its runtime tree as one published version), never the code
 
   @reuse

@@ -9,7 +9,7 @@ stays a human decision.
 ## The requirements oracle
 
 The factory's own requirements — the Gherkin scenarios it holds itself to —
-live in `requirements/`: **17 feature files** holding **203 scenarios**,
+live in `requirements/`: **18 feature files** holding **206 scenarios**,
 structured by topic (each feature file owns a topic, so a search for a topic
 targets that topic's files, not every Gherkin file). Every scenario is wired
 into the test suite under `tests/` and runs as an executable acceptance test
@@ -18,3 +18,19 @@ via `make test`. The README states these same counts.
 ## AI activity
 
 - run for issue 175: result **success**; usage input tokens: 0 · output tokens: 0 · total cost: $0.0000
+
+## AI activity
+
+- run for issue 198: result **failure** — the run stopped at implement: stage implement crashed: GitFailure: git commit --author Melvin Klein <70433111+MelvinKl@users.noreply.github.com> -m code-weaver: issue 198 — Scenario: "The pipeline runs the tests on a change to the ma exited 1; usage input tokens: 6626 · output tokens: 3660 · total cost: $0.9003
+
+## AI activity
+
+- run for issue 198: result **failure** — the run stopped at plan: ; usage input tokens: 1716 · output tokens: 1293 · total cost: $0.3247
+
+## AI activity
+
+- run for issue 198: result **success**; usage input tokens: 6228 · output tokens: 2406 · total cost: $0.5954
+
+## AI activity
+
+- run for issue 198: result **success**; usage input tokens: 8050 · output tokens: 3013 · total cost: $0.7430

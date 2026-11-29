@@ -1,15 +1,4 @@
-# requirements/implement.feature
-# Factory stages 8 + 9 — implement the plan: code, tests, arc42 docs,
-# README; the plan is a live Jira-ticket state tracker (the next open step
-# is worked and marked done each invocation — or, where the plan's step
-# count is below the fastmode threshold, every step is worked in a single
-# iteration); only the current issue's plan is editable.
-
 Feature: Implementation
-  As the factory
-  I want the plan implemented as code, tests, arc42 docs and README — one step at a time, or in a single iteration where the plan is below the fastmode threshold
-  so that the program reflects the requirements in every artefact of the project
-  and a re-run resumes exactly where the last run left off
 
   Background:
     Given the plan-check stage passed
@@ -24,7 +13,7 @@ Feature: Implementation
   @implement
   Scenario: The implementation works the next open step and marks it done
     Given the plan file has one or more open (`- [ ]`) steps
-    And the plan's step count is at or above the fastmode threshold
+    And the plan's open step count is at or above the fastmode threshold
     When the implement stage runs pi with the implement prompt template
     Then the implementation works exactly one open step — the first open step reading from the top of the Steps checklist
     And it marks that step done (`- [x]`) in the plan file when finished
@@ -122,7 +111,7 @@ Feature: Implementation
 
   @implement
   Scenario: An empty implementation plan skips the implement step
-    Given the implementation plan is empty with no planned changes        
+    Given the implementation plan is empty with no planned changes
     Then the stage is skipped with no error
     And the next stage runs on the empty work
 
@@ -158,3 +147,4 @@ Feature: Implementation
     When the implement stage commits that iteration's work
     Then the stage skips the empty commit instead of failing
     And the iteration is logged as a no-op with no commit or push of the empty iteration
+

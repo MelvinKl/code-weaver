@@ -1,11 +1,4 @@
-# requirements/reporting.feature
-# Factory stage 15 — the PR itself is the final status report (no report
-# files in the repo), plus the issue comment and arc42 AI-activity section.
-
 Feature: Reporting
-  As a maintainer of the target project
-  I want a durable report of what the factory did and how it went
-  so that I can audit the AI work before I merge anything
 
   @report
   Scenario: The final status report is the PR
@@ -61,7 +54,7 @@ Feature: Reporting
 
   @report
   Scenario: A run that died before its AI branch exists still renders its final status report
-    Given the run's baseline job failed before it pushed the AI branch
+    Given the run's trigger job failed before it pushed the AI branch
     When the report job decides which ref its checkout takes
     Then a live probe the job's token makes against the target's API decides a ref that exists for the checkout
     And the report job's checkout succeeds on that ref
