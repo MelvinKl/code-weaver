@@ -234,7 +234,7 @@ jobs:
           echo "stashing the runtime tree for every later stage job"
       - name: Upload the trigger's artifacts (the cumulative run state and the runtime tree)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
@@ -243,7 +243,7 @@ jobs:
           overwrite: true
       - name: Upload the stashed runtime tree
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
@@ -293,12 +293,12 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
@@ -342,7 +342,7 @@ jobs:
           fi
       - name: Upload the installed pi runtime
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
@@ -350,7 +350,7 @@ jobs:
           if-no-files-found: warn
       - name: Upload the cumulative run state
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
@@ -373,18 +373,18 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
@@ -437,7 +437,7 @@ jobs:
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage3_extract.py"
       - name: Upload the cumulative run state
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
@@ -460,18 +460,18 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
@@ -524,7 +524,7 @@ jobs:
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage4_extract_check.py"
       - name: Upload the cumulative run state
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
@@ -547,18 +547,18 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
@@ -611,7 +611,7 @@ jobs:
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage5_update.py"
       - name: Upload the cumulative run state
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
@@ -634,18 +634,18 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
@@ -698,7 +698,7 @@ jobs:
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage6_update_check.py"
       - name: Upload the cumulative run state
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
@@ -721,18 +721,18 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
@@ -785,7 +785,7 @@ jobs:
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage7_plan.py"
       - name: Upload the cumulative run state
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
@@ -808,18 +808,18 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
@@ -872,7 +872,7 @@ jobs:
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage8_plan_check.py"
       - name: Upload the cumulative run state
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
@@ -895,18 +895,18 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
@@ -959,7 +959,7 @@ jobs:
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage9_dependency_upgrade.py"
       - name: Upload the cumulative run state
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
@@ -982,18 +982,18 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
@@ -1046,7 +1046,7 @@ jobs:
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage10_implement.py"
       - name: Upload the cumulative run state
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
@@ -1069,18 +1069,18 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
@@ -1133,7 +1133,7 @@ jobs:
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage11_implement_check.py"
       - name: Upload the cumulative run state
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
@@ -1156,18 +1156,18 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
@@ -1220,7 +1220,7 @@ jobs:
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage12_test_review.py"
       - name: Upload the cumulative run state
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
@@ -1243,18 +1243,18 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
@@ -1307,7 +1307,7 @@ jobs:
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage13_pr_open.py"
       - name: Upload the cumulative run state
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
@@ -1330,18 +1330,18 @@ jobs:
           rm -rf "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
           mkdir -p "$RUNNER_TEMP/cw-state" "$RUNNER_TEMP/cw-runtime" "$RUNNER_TEMP/cw-pi"
       - name: Restore the trigger's artifact (the cumulative run state)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
       - name: Restore the installed pi (the setup stage's installed copy)
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-pi
           path: ${{ runner.temp }}/cw-pi
@@ -1394,7 +1394,7 @@ jobs:
           python3 "$RUNNER_TEMP/cw-runtime/.github/scripts/stage14_pr_gates.py"
       - name: Upload the cumulative run state
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
@@ -1419,13 +1419,13 @@ jobs:
       - name: Restore the trigger's artifact (the cumulative run state)
         id: restore-state
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
       - name: Restore the stashed runtime tree
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cw-runtime
           path: ${{ runner.temp }}/cw-runtime
@@ -1490,7 +1490,7 @@ jobs:
           fi
       - name: Upload the cumulative run state
         if: always() && steps.restore-state.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cw-state
           path: ${{ runner.temp }}/cw-state
