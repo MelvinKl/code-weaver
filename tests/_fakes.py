@@ -484,13 +484,15 @@ class FakeGh(object):
                                  "sha": "headsha-%04d" % number},
                         "base": {"ref": body.get("base", "main")},
                         "html_url": "https://github.example/%s/pull/%d" % (self.repo, number),
-                        "body": body.get("body", "")}
+                        "body": body.get("body", ""),
+                        "state": "open"}
                 self.pulls.append(pull)
                 return 201, pull
             head = (query or {}).get("head")
+            want = (query or {}).get("state", "all")
             out = [pr for pr in self.pulls
                    if (not head or pr["head"]["ref"] == head)
-                   and (query or {}).get("state", "all") in ("all", "open")]
+                   and (want == "all" or pr.get("state", "open") == want)]
             page = int((query or {}).get("page", 1))
             per = int((query or {}).get("per_page", 100))
             return 200, out[(page - 1) * per: page * per]

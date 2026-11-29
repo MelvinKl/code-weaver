@@ -117,9 +117,11 @@ def body(resolved):
     issue_title = state.read("ISSUE_TITLE", "")
     pr_body, source = generate_body(resolved)
 
-    # an existing PR for the AI branch is updated; a new one is opened
+    # an existing OPEN PR for the AI branch is updated; a new one is opened.
+    # A closed PR for the same head is not the run's PR: the run opens a
+    # fresh PR rather than silently re-pointing at a stale, closed one
     pr = None
-    for candidate in ghx.list_prs(head=branch):
+    for candidate in ghx.list_prs(head=branch, state="open"):
         if candidate.get("head", {}).get("ref") == branch:
             pr = candidate
             break

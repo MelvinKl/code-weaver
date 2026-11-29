@@ -449,3 +449,44 @@ def test_merging_stays_a_human_decision():
                "r", encoding="utf-8").read()
     check("merge" not in src.lower() or "merging stays a human decision" in src,
           "the stage carries no merge machinery of its own")
+
+
+def test_a_closed_pr_for_the_same_branch_does_not_block_a_new_open_pr():
+    """pr-and-gates.feature::A pull request is opened against the target branch
+
+    Given the run's AI branch already carries a closed PR from an earlier
+    run
+    When the pr-open stage runs
+    Then a NEW PR is opened — the stale closed PR is not re-pointed at"""
+    gh = FakeGh(
+        issues={"7": {"number": 7, "title": "make the thing",
+                      "body": "make the thing work twice", "labels": []}},
+        pulls=[{"number": 1, "title": "code-weaver: issue 7 — stale",
+                "head": {"ref": "ai/code-weaver/7", "sha": "stale-sha"},
+                "base": {"ref": "main"},
+                "html_url": "https://github.example/acme/target/pull/1",
+                "body": "stale", "state": "closed"}])
+    runner, fakegit, gh = _runner(gh=gh)
+    stage13 = stage_module("stage13_pr_open")
+    fakepi = FakePi(runner.tmp)
+    fakepi.spec(runner,
+                reply="The PR for issue 7: the thing works twice.",
+                usage={"input_tokens": 4, "output_tokens": 4})
+    ctxs = [install_fake_gh(gh), install_fake_git(fakegit)]
+    for c in ctxs:
+        c.__enter__()
+    try:
+        with chdir(runner.workspace):
+            rc = stage13.main()
+    finally:
+        for c in reversed(ctxs):
+            c.__exit__(None, None, None)
+        runner.stop()
+    check_eq(rc, 0)
+    check_eq(len(gh.pulls), 2, "a new PR is opened alongside the stale closed one")
+    closed = gh.pulls[0]
+    check_eq(closed.get("state"), "closed", "the stale PR is left untouched")
+    new_pr = gh.pulls[1]
+    check_eq(new_pr.get("state"), "open", "the new PR is open")
+    check_eq(new_pr["head"]["ref"], "ai/code-weaver/7",
+             "the new PR carries the run's AI branch")
