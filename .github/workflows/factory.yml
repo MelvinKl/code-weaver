@@ -217,7 +217,7 @@ jobs:
           echo "the runtime tree is materialised in the runner's temp dir: $(find "$DEST" -type f | wc -l) file(s)"
 
       - name: Checkout the target repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
           token: ${{ secrets.GH_TOKEN }}
@@ -323,7 +323,7 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
@@ -427,7 +427,7 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
@@ -514,7 +514,7 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
@@ -601,7 +601,7 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
@@ -688,7 +688,7 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
@@ -775,7 +775,7 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
@@ -862,7 +862,7 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
@@ -949,7 +949,7 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
@@ -1036,7 +1036,7 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
@@ -1123,7 +1123,7 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
@@ -1210,7 +1210,7 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
@@ -1297,7 +1297,7 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
@@ -1384,7 +1384,7 @@ jobs:
           printf 'ai-branch=%s\n' "${CW_AI_BRANCH:-}" >> "$GITHUB_OUTPUT"
           echo "the trigger state relay exported $(find "$RUNNER_TEMP/cw-state" -maxdepth 1 -type f | wc -l) state value(s) into the job's environment"
       - name: Checkout the AI branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
@@ -1471,7 +1471,7 @@ jobs:
           echo "the report job checks out ref ${ref}"
       - name: Checkout the probe-decided ref
         continue-on-error: true
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
