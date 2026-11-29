@@ -32,6 +32,13 @@ Feature: The setup-pi stage installs and configures pi for the run
     And no pre-installed npm is a pre-requisite of the runner environment
 
   @setup
+  Scenario: npm is installed via corepack when the runner image carries it
+    Given a GitHub Actions runner image that carries node and corepack, with no npm on its PATH
+    When the setup stage resolves npm
+    Then the stage enables npm via corepack (local, fast) in preference to the system package manager
+    And the system package manager is tried only when corepack cannot resolve npm
+
+  @setup
   Scenario: The LLM backend configuration is provided for the run, not a pre-requisite of the environment
     Given the run's model configuration (the models file) is provided by the run's environment variables (the GitHub secret the consumer workflow's secrets block carries)
     When the setup stage configures pi for the run

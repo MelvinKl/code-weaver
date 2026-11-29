@@ -74,25 +74,46 @@ def parse_models(content):
 def install_npm():
     """Return the runner's npm, installing it first if the runner's PATH
     does not carry one — installing npm is part of the install process of
-    pi, not a pre-requisite of the runner's environment. Tries the runner's
-    system package manager (apt-get, apk, dnf, yum, pacman) in order; when
-    the runner's user cannot install directly the commands are prefixed
-    with sudo where available. Returns the npm bin, or None when the pi
-    install cannot be completed."""
+    pi, not a pre-requisite of the runner's environment.
+
+    The runner image already carries node — the npm shim is a two-command
+    away via corepack, so it is tried first. The system package manager
+    (apt-get, apk, dnf, yum, pacman) is the fallback, last resort; when the
+    runner's user cannot install directly the commands are prefixed with
+    sudo where available. Returns the npm bin, or None when the pi install
+    cannot be completed."""
     npm = shutil.which("npm")
     if npm:
         return npm
     use_sudo = os.geteuid() != 0 and bool(shutil.which("sudo"))
 
-    def run(cmd):
+    def run(cmd, timeout=1800):
         argv = ["sudo"] + cmd if use_sudo else cmd
         try:
             subprocess.run(
                 argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                timeout=1800, check=True)
+                timeout=timeout, check=True)
             return True
         except (OSError, subprocess.SubprocessError, subprocess.CalledProcessError):
             return False
+
+    corepack = shutil.which("corepack")
+    if corepack:
+        # corepack ships with the runner's node — enabling the npm shim is
+        # local and fast, unlike the package-manager install, which took
+        # ~30 minutes on the runner before it was killed at the timeout.
+        logx.log("no npm on the runner's PATH — enabling npm via corepack")
+        # corepack's default resolves the newest npm, whose engines line
+        # rejects the runner's node (npm 12 needs node ^22.22.2 or newer;
+        # the runner carries v22.22.x) — pin the last npm whose engines line
+        # accepts it.
+        if run([corepack, "enable", "npm"], timeout=300) and run(
+                [corepack, "prepare", "npm@10.9.4", "--activate"], timeout=600):
+            npm = shutil.which("npm")
+            if npm:
+                logx.log("npm resolved via corepack at %s" % npm)
+                return npm
+        logx.log("corepack did not resolve npm — falling back to the system package manager")
 
     for pkgmgr, cmds in (
         ("apt-get", [["apt-get", "update"],

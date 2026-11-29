@@ -235,6 +235,152 @@ def test_the_setup_stage_installs_npm_as_part_of_the_pi_install():
           "the pi the stage installed rides the run's own prefix (%r)" % binpath)
 
 
+def test_the_setup_stage_prefers_corepack_for_the_npm_install():
+    """setup-pi.feature::npm is installed as part of the pi install
+
+    Given a GitHub Actions runner whose PATH carries neither pi nor npm
+    And the runner's image carries node (and corepack)
+    When the setup stage runs for a run
+    Then the stage installs npm via corepack, not the system package manager
+
+    The corepack path is local and fast (seconds), unlike the package-manager
+    path, which took ~30 minutes on the live runner before it was killed at
+    the install timeout"""
+    runner, fakegit, fakegh = _runner()
+    stage2 = stage_module("stage2_setup_pi")
+    fakepi = FakePi(runner.tmp)
+    fakepi.spec(runner, reply="ok",
+                usage={"input_tokens": 2, "output_tokens": 2})
+    installed = {}
+    apt_invoked = []
+
+    def fake_which(name):
+        if name == "pi":
+            return None
+        if name == "npm":
+            return installed.get("npm_bin")
+        if name == "corepack":
+            return os.path.join(runner.tmp, "fake-corepack")
+        if name == "apt-get":
+            return os.path.join(runner.tmp, "fake-apt-get")
+        return None
+
+    def fake_run(args, **kw):
+        import subprocess
+        if "corepack" in args[0]:
+            if "enable" in args:
+                return subprocess.CompletedProcess(args, 0, b"", b"")
+            if "prepare" in args:
+                npm_bin = os.path.join(runner.tmp, "fake-npm")
+                with open(npm_bin, "w", encoding="utf-8") as f:
+                    f.write("#!/bin/sh\n")
+                os.chmod(npm_bin, 0o755)
+                installed["npm_bin"] = npm_bin
+                return subprocess.CompletedProcess(args, 0, b"", b"")
+            return subprocess.CompletedProcess(args, 0, b"", b"")
+        if "apt-get" in args[0]:
+            apt_invoked.append(args)
+            return subprocess.CompletedProcess(args, 0, b"", b"")
+        # npm install -g (the pi install)
+        prefix = kw.get("env", {}).get("npm_config_prefix", "")
+        bindir = os.path.join(prefix, "bin")
+        os.makedirs(bindir, exist_ok=True)
+        with open(os.path.join(bindir, "pi"), "w", encoding="utf-8") as f:
+            f.write(FakePi.SCRIPT)
+        os.chmod(os.path.join(bindir, "pi"), 0o755)
+        installed["prefix"] = prefix
+        return subprocess.CompletedProcess(args, 0, b"", b"")
+
+    ctxs = [envpatch({"RUNNER_HOME": runner.tmp, "GH_TOKEN": "tok"}),
+            install_fake_git(fakegit),
+            monkeypatch(stage2.shutil, "which", fake_which),
+            monkeypatch(stage2.subprocess, "run", fake_run)]
+    for c in ctxs:
+        c.__enter__()
+    try:
+        with chdir(runner.workspace):
+            rc = stage2.main()
+    finally:
+        for c in reversed(ctxs):
+            c.__exit__(None, None, None)
+        runner.stop()
+    check_eq(rc, 0, "the setup stage completed (npm resolved via corepack)")
+    check(not apt_invoked,
+          "the package-manager fallback never ran — corepack resolved the npm "
+          "install (%r)" % (apt_invoked,))
+    binpath = runner.read_state("CW_PI_BIN", "")
+    check(binpath.startswith(installed["prefix"]),
+          "the pi the stage installed rides the run's own prefix (%r)" % binpath)
+
+
+def test_the_setup_stage_falls_back_to_the_package_manager_when_corepack_fails():
+    """setup-pi.feature::npm is installed as part of the pi install
+
+    Given a GitHub Actions runner whose PATH carries neither pi nor npm
+    And corepack exists but cannot resolve npm (e.g. its shim would not resolve)
+    When the setup stage runs for a run
+    Then the stage falls back to the system package manager (apt-get)"""
+    runner, fakegit, fakegh = _runner()
+    stage2 = stage_module("stage2_setup_pi")
+    fakepi = FakePi(runner.tmp)
+    fakepi.spec(runner, reply="ok",
+                usage={"input_tokens": 2, "output_tokens": 2})
+    installed = {}
+
+    def fake_which(name):
+        if name == "pi":
+            return None
+        if name == "npm":
+            return installed.get("npm_bin")
+        if name == "corepack":
+            return os.path.join(runner.tmp, "fake-corepack")
+        if name == "apt-get":
+            return os.path.join(runner.tmp, "fake-apt-get")
+        return None
+
+    def fake_run(args, **kw):
+        import subprocess
+        if "corepack" in args[0]:
+            # enable fails → the corepack path is abandoned
+            return subprocess.CompletedProcess(args, 1, b"", b"")
+        if "apt-get" in args[0] and "update" in args:
+            return subprocess.CompletedProcess(args, 0, b"", b"")
+        if "apt-get" in args[0] and "install" in args:
+            npm_bin = os.path.join(runner.tmp, "fake-npm")
+            with open(npm_bin, "w", encoding="utf-8") as f:
+                f.write("#!/bin/sh\n")
+            os.chmod(npm_bin, 0o755)
+            installed["npm_bin"] = npm_bin
+            return subprocess.CompletedProcess(args, 0, b"", b"")
+        # npm install -g (the pi install)
+        prefix = kw.get("env", {}).get("npm_config_prefix", "")
+        bindir = os.path.join(prefix, "bin")
+        os.makedirs(bindir, exist_ok=True)
+        with open(os.path.join(bindir, "pi"), "w", encoding="utf-8") as f:
+            f.write(FakePi.SCRIPT)
+        os.chmod(os.path.join(bindir, "pi"), 0o755)
+        installed["prefix"] = prefix
+        return subprocess.CompletedProcess(args, 0, b"", b"")
+
+    ctxs = [envpatch({"RUNNER_HOME": runner.tmp, "GH_TOKEN": "tok"}),
+            install_fake_git(fakegit),
+            monkeypatch(stage2.shutil, "which", fake_which),
+            monkeypatch(stage2.subprocess, "run", fake_run)]
+    for c in ctxs:
+        c.__enter__()
+    try:
+        with chdir(runner.workspace):
+            rc = stage2.main()
+    finally:
+        for c in reversed(ctxs):
+            c.__exit__(None, None, None)
+        runner.stop()
+    check_eq(rc, 0, "the setup stage completed via the package-manager fallback")
+    binpath = runner.read_state("CW_PI_BIN", "")
+    check(binpath.startswith(installed["prefix"]),
+          "the pi the stage installed rides the run's own prefix (%r)" % binpath)
+
+
 def test_the_llm_backend_configuration_is_provided_for_the_run():
     """setup-pi.feature::The LLM backend configuration is provided for the run, not a pre-requisite of the environment
 
