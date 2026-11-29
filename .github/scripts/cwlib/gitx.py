@@ -216,14 +216,23 @@ def commit(cwd=None, message="", identity="stage", allow_empty=False):
             "-m", message]
     if allow_empty:
         args.append("--allow-empty")
+    # the identity rides the commit child's environment as well as the
+    # --author flag: git resolves the author from --author but the committer
+    # still needs config; the provider-certified identity is the committer
+    # too, so a runner with no global git identity still commits cleanly
+    commit_env = managed_env(cwd)
+    commit_env["GIT_AUTHOR_NAME"] = name
+    commit_env["GIT_AUTHOR_EMAIL"] = email
+    commit_env["GIT_COMMITTER_NAME"] = name
+    commit_env["GIT_COMMITTER_EMAIL"] = email
     try:
-        return git(args, cwd=cwd)
+        return git(args, cwd=cwd, env=commit_env)
     except GitFailure as e:
         if e.is_stale_lock:
             _clear_lock(cwd)
             logx.log("cleared the stale lock a released unlink never landed; retrying the commit once")
             try:
-                return git(args, cwd=cwd)
+                return git(args, cwd=cwd, env=commit_env)
             except GitFailure as second:
                 raise  # a second failed commit fails the stage loud
         if e.is_identity:
