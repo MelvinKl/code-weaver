@@ -167,7 +167,9 @@ def body(resolved):
                     if empty_retries > EMPTY_TOLERANCE:
                         raise stage.StageFailure(
                             "model kept returning empty output — the bounded "
-                            "retry tolerance (%d) is exhausted" % EMPTY_TOLERANCE)
+                            "retry tolerance (%d) is exhausted" % EMPTY_TOLERANCE
+                            + (" — pi stderr: %s" % result.stderr.strip()[:500]
+                               if result.stderr.strip() else ""))
                     logx.stage_log(STAGE, "empty model response changed no file — "
                                            "the same iteration is retried without "
                                            "counting against the cap (tolerance "
@@ -184,7 +186,9 @@ def body(resolved):
                 if empty_retries > EMPTY_TOLERANCE:
                     raise stage.StageFailure(
                         "model kept returning empty output — the bounded "
-                        "retry tolerance (%d) is exhausted" % EMPTY_TOLERANCE)
+                        "retry tolerance (%d) is exhausted" % EMPTY_TOLERANCE
+                        + (" — pi stderr: %s" % result.stderr.strip()[:500]
+                           if result.stderr.strip() else ""))
                 logx.stage_log(STAGE, "empty model response — the same iteration "
                                        "is retried without counting against the cap "
                                        "(tolerance bounded at %d)" % EMPTY_TOLERANCE)

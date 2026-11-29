@@ -41,9 +41,10 @@ class PiCallError(Exception):
 
 
 class PiResult(object):
-    def __init__(self, exit_code, output, timed_out, usage, session_dir):
+    def __init__(self, exit_code, output, timed_out, usage, session_dir, stderr=""):
         self.exit_code = exit_code
         self.output = output
+        self.stderr = stderr
         self.timed_out = timed_out
         self.usage = usage
         self.session_dir = session_dir
@@ -168,6 +169,7 @@ def call(prompt, model=None, timeout=None, at_files=(), system=None,
         out_b, err_b = proc.communicate(timeout=timeout)
         code = proc.returncode
         out = out_b.decode("utf-8", "replace") if out_b else ""
+        stderr = err_b.decode("utf-8", "replace") if err_b else ""
         timed_out = False
     except subprocess.TimeoutExpired:
         # the call is cut off at the cap and reports exit code 124
@@ -178,9 +180,10 @@ def call(prompt, model=None, timeout=None, at_files=(), system=None,
                 proc.kill()
             except OSError:
                 pass
-        out_b, _err_b = proc.communicate()  # drain what the call delivered
+        out_b, err_b = proc.communicate()  # drain what the call delivered
         out = out_b.decode("utf-8", "replace") if out_b else ""
+        stderr = err_b.decode("utf-8", "replace") if err_b else ""
         code = 124
         timed_out = True
     usage = _session_usage(session_dir)
-    return PiResult(code, out, timed_out, usage, session_dir)
+    return PiResult(code, out, timed_out, usage, session_dir, stderr)
