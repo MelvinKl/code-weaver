@@ -172,6 +172,69 @@ def test_the_setup_stage_installs_pi_for_the_run():
           "extended for the run, so the installed copy resolves on any runner")
 
 
+def test_the_setup_stage_installs_npm_as_part_of_the_pi_install():
+    """setup-pi.feature::The setup stage installs pi for the run
+
+    Given a GitHub Actions runner whose PATH carries neither pi nor npm
+    When the setup stage runs for a run
+    Then the stage installs npm (via the runner's system package manager)
+    And the npm install puts the latest pi into the run's own prefix"""
+    runner, fakegit, fakegh = _runner()
+    stage2 = stage_module("stage2_setup_pi")
+    fakepi = FakePi(runner.tmp)
+    fakepi.spec(runner, reply="ok",
+                usage={"input_tokens": 2, "output_tokens": 2})
+    installed = {}
+
+    def fake_which(name):
+        if name == "pi":
+            return None
+        if name == "npm":
+            return installed.get("npm_bin")
+        if name == "apt-get":
+            return os.path.join(runner.tmp, "fake-apt-get")
+        return None
+
+    def fake_run(args, **kw):
+        import subprocess
+        if "update" in args:
+            return subprocess.CompletedProcess(args, 0, b"", b"")
+        if "install" in args and "apt-get" in args[0]:
+            npm_bin = os.path.join(runner.tmp, "fake-npm")
+            with open(npm_bin, "w", encoding="utf-8") as f:
+                f.write("#!/bin/sh\n")
+            os.chmod(npm_bin, 0o755)
+            installed["npm_bin"] = npm_bin
+            return subprocess.CompletedProcess(args, 0, b"", b"")
+        # npm install -g (the pi install)
+        prefix = kw.get("env", {}).get("npm_config_prefix", "")
+        bindir = os.path.join(prefix, "bin")
+        os.makedirs(bindir, exist_ok=True)
+        with open(os.path.join(bindir, "pi"), "w", encoding="utf-8") as f:
+            f.write(FakePi.SCRIPT)
+        os.chmod(os.path.join(bindir, "pi"), 0o755)
+        installed["prefix"] = prefix
+        return subprocess.CompletedProcess(args, 0, b"", b"")
+
+    ctxs = [envpatch({"RUNNER_HOME": runner.tmp, "GH_TOKEN": "tok"}),
+            install_fake_git(fakegit),
+            monkeypatch(stage2.shutil, "which", fake_which),
+            monkeypatch(stage2.subprocess, "run", fake_run)]
+    for c in ctxs:
+        c.__enter__()
+    try:
+        with chdir(runner.workspace):
+            rc = stage2.main()
+    finally:
+        for c in reversed(ctxs):
+            c.__exit__(None, None, None)
+        runner.stop()
+    check_eq(rc, 0, "the setup stage completed (npm was installed as part of the pi install)")
+    binpath = runner.read_state("CW_PI_BIN", "")
+    check(binpath.startswith(installed["prefix"]),
+          "the pi the stage installed rides the run's own prefix (%r)" % binpath)
+
+
 def test_the_llm_backend_configuration_is_provided_for_the_run():
     """setup-pi.feature::The LLM backend configuration is provided for the run, not a pre-requisite of the environment
 

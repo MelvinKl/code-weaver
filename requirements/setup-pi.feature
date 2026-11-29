@@ -23,6 +23,15 @@ Feature: The setup-pi stage installs and configures pi for the run
     And a runner whose PATH does not carry the agent directory gets it extended for the run, so the installed copy resolves on any runner
 
   @setup
+  Scenario: npm is installed as part of the pi install
+    Given a GitHub Actions runner environment with no pi on its PATH
+    And the runner's PATH carries no npm either
+    When the setup stage runs for a run
+    Then the stage installs npm as part of the install process of pi
+    And the pi install proceeds against the resolved npm
+    And no pre-installed npm is a pre-requisite of the runner environment
+
+  @setup
   Scenario: The LLM backend configuration is provided for the run, not a pre-requisite of the environment
     Given the run's model configuration (the models file) is provided by the run's environment variables (the GitHub secret the consumer workflow's secrets block carries)
     When the setup stage configures pi for the run

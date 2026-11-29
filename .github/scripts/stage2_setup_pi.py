@@ -71,6 +71,54 @@ def parse_models(content):
         "OpenAI-compatible backend URL")
 
 
+def install_npm():
+    """Return the runner's npm, installing it first if the runner's PATH
+    does not carry one — installing npm is part of the install process of
+    pi, not a pre-requisite of the runner's environment. Tries the runner's
+    system package manager (apt-get, apk, dnf, yum, pacman) in order; when
+    the runner's user cannot install directly the commands are prefixed
+    with sudo where available. Returns the npm bin, or None when the pi
+    install cannot be completed."""
+    npm = shutil.which("npm")
+    if npm:
+        return npm
+    use_sudo = os.geteuid() != 0 and bool(shutil.which("sudo"))
+
+    def run(cmd):
+        argv = ["sudo"] + cmd if use_sudo else cmd
+        try:
+            subprocess.run(
+                argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                timeout=1800, check=True)
+            return True
+        except (OSError, subprocess.SubprocessError, subprocess.CalledProcessError):
+            return False
+
+    for pkgmgr, cmds in (
+        ("apt-get", [["apt-get", "update"],
+                     ["apt-get", "install", "-y", "npm"]]),
+        ("apk", [["apk", "add", "--no-cache", "npm"]]),
+        ("dnf", [["dnf", "install", "-y", "npm"]]),
+        ("yum", [["yum", "install", "-y", "npm"]]),
+        ("pacman", [["pacman", "-S", "--noconfirm", "npm"]]),
+    ):
+        if not shutil.which(pkgmgr):
+            continue
+        logx.log("no npm on the runner's PATH — installing it via %s" % pkgmgr)
+        ok = True
+        for cmd in cmds:
+            if not run(cmd):
+                ok = False
+                logx.log("%s failed — trying the next package manager" % cmd[0])
+                break
+        if ok:
+            npm = shutil.which("npm")
+            if npm:
+                return npm
+    logx.log("npm is still not on the runner's PATH after the install attempt")
+    return None
+
+
 def install_pi():
     """Install the latest version of pi for this workflow run. A runner whose
     PATH does not carry the agent directory gets it extended for the run, so
@@ -85,7 +133,7 @@ def install_pi():
         binpath = existing
         logx.log("using the runner's existing pi at %s" % existing)
     else:
-        npm = shutil.which("npm")
+        npm = install_npm()
         if not npm:
             raise stage.StageFailure(
                 "pi installation or configuration failed: no pi on the runner's "
