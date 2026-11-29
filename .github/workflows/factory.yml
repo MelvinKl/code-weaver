@@ -105,6 +105,8 @@ on:
         required: false
       CW_EXT_ENV:
         required: false
+      CW_EXTRA_INSTRUCTIONS:
+        required: false
 
 permissions:
   contents: write
@@ -134,6 +136,7 @@ env:
   CW_AUTO_UPDATE: ${{ inputs.auto-update }}
   CW_FACTORY_REF: ${{ inputs.factory-ref }}
   CW_DEPS_INSTALL_CMD: ${{ inputs.deps-install-cmd }}
+  CW_EXTRA_INSTRUCTIONS: ${{ secrets.CW_EXTRA_INSTRUCTIONS }}
 
 jobs:
   trigger:

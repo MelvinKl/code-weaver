@@ -104,6 +104,8 @@ def gate(path):
             "it as a base64 tarball)")
         return defects
     text = raw.decode("utf-8", "replace")
+    for d in consumer_defects(path):
+        defects.append(d)
     for step_lines, run_idx, base_indent, body, lines in read_steps(text):
         step_no = step_lines[0] + 1
         run_line = lines[run_idx]
@@ -178,6 +180,92 @@ def gate(path):
                                 "indent — the python program dies with an "
                                 "IndentationError" % (k + 1))
                         break
+    return defects
+
+
+def consumer_defects(factory_path):
+    """Cross-check the consumer workflow against the factory's declared
+    arguments: every key the dogfood's consumer passes to the reusable
+    call — every with: input and every secrets: entry — must be declared
+    in the factory workflow's workflow_call inputs/secrets blocks. An
+    undeclared argument makes the runner reject the workflow at startup,
+    the zero-jobs failure ("This run likely failed because of a workflow
+    file issue"), with no artifact or log to point at the cause — nothing
+    else in the gate suite catches that class: the factory file parses
+    clean and the consumer file parses clean, only the pairing is wrong."""
+    import re
+    consumer_path = os.path.join(os.path.dirname(factory_path),
+                                 "code-weaver.yml")
+    defects = []
+    if not os.path.isfile(consumer_path):
+        return defects  # no dogfood consumer file — nothing to cross-check
+    with open(factory_path, "rb") as f:
+        factory_text = f.read().decode("utf-8", "replace")
+    with open(consumer_path, "rb") as f:
+        consumer = f.read().decode("utf-8", "replace")
+
+    declared_inputs = set()
+    declared_secrets = set()
+    block = None
+    for line in factory_text.splitlines():
+        m = re.match(r"^    (inputs|secrets):", line)
+        if m:
+            block = m.group(1)
+            continue
+        if re.match(r"^  \w", line):
+            block = None
+            continue
+        m = re.match(r"^      ([A-Za-z][A-Za-z0-9_-]*):", line)
+        if m and block in ("inputs", "secrets"):
+            (declared_inputs if block == "inputs" else declared_secrets).add(
+                m.group(1))
+
+    lines = consumer.splitlines()
+    uses_line = None
+    for i, line in enumerate(lines):
+        if "factory.yml" in line and "uses:" in line:
+            uses_line = i
+            break
+    if uses_line is None:
+        return defects  # no reusable call — nothing to cross-check
+
+    def section_keys(section):
+        keys = set()
+        for i in range(uses_line, len(lines)):
+            line = lines[i]
+            if line.strip() == section and line.startswith("    "):
+                j = i + 1
+                while j < len(lines):
+                    key_line = lines[j]
+                    m = re.match(r"^      ([A-Za-z][A-Za-z0-9_-]*):", key_line)
+                    if m:
+                        keys.add(m.group(1))
+                        j += 1
+                        continue
+                    if key_line.strip() and not key_line.lstrip().startswith("#"):
+                        if not key_line.startswith("      "):
+                            break
+                    j += 1
+                return keys
+        return keys
+
+    with_keys = section_keys("with:")
+    for key in sorted(with_keys):
+        if key not in declared_inputs:
+            defects.append(
+                "the consumer workflow passes an undeclared with: input %r to "
+                "the reusable call (the factory declares inputs %s) — the "
+                "runner rejects the workflow at startup with the zero-jobs "
+                "failure" % (key, ", ".join(sorted(declared_inputs)) or "none"))
+    secrets_keys = section_keys("secrets:")
+    for key in sorted(secrets_keys):
+        if key not in declared_secrets:
+            defects.append(
+                "the consumer workflow passes an undeclared secrets: entry "
+                "%r to the reusable call (the factory declares secrets %s) — "
+                "the runner rejects the workflow at startup with the "
+                "zero-jobs failure" % (key,
+                                       ", ".join(sorted(declared_secrets)) or "none"))
     return defects
 
 

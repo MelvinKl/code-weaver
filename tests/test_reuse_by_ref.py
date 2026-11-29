@@ -320,3 +320,44 @@ def test_runtime_tree_reaches_every_stage_job_on_different_repo():
         else:
             check("missing stashed runtime file" in block,
                   "the %s job checks its stashed files before running (it does not die on a missing one)" % job)
+
+
+def test_the_gate_rejects_a_consumer_passing_an_undeclared_argument():
+    """reuse-by-ref.feature::The release flow gates publication on the
+    committed version
+
+    Given the consumer workflow passes a with: input or secrets: entry the
+    factory's reusable call does not declare
+    When the release flow's structure gate runs on the committed factory
+    file
+    Then the gate fails with the exact cause — the pairing is wrong even
+    though both files parse clean"""
+    rg = _gate_module()
+    consumer_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                 "..", ".github", "workflows", "code-weaver.yml")
+    factory_path = os.path.join(os.path.dirname(consumer_path), "factory.yml")
+    with tempfile.TemporaryDirectory() as tmp:
+        consumer = open(consumer_path).read()
+        bad = consumer.replace(
+            "      CW_EXT_ENV: ${{ vars.CW_EXT_ENV }}",
+            "      CW_EXT_ENV: ${{ vars.CW_EXT_ENV }}\n      CW_NOPE: ${{ vars.CW_NOPE }}")
+        assert bad != consumer
+        tmp_consumer = os.path.join(tmp, "code-weaver.yml")
+        open(tmp_consumer, "w").write(bad)
+        with open(factory_path) as f:
+            tmp_factory = os.path.join(tmp, "factory.yml")
+            open(tmp_factory, "w").write(f.read())
+        defects = rg.consumer_defects(tmp_factory)
+        check(any("CW_NOPE" in d for d in defects),
+              "the gate names the undeclared secrets: entry, got %r" % defects)
+        bad2 = consumer.replace(
+            "      llm-model: inkling-2-mini",
+            "      llm-model: inkling-2-mini\n      bogus-input-name: 1")
+        assert bad2 != consumer
+        open(tmp_consumer, "w").write(bad2)
+        defects = rg.consumer_defects(tmp_factory)
+        check(any("bogus-input-name" in d for d in defects),
+              "the gate names the undeclared with: input, got %r" % defects)
+    # and the committed pairing is clean
+    check(rg.consumer_defects(factory_path) == [],
+          "the committed consumer/factory pairing passes the gate")

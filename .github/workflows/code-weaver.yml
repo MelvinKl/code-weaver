@@ -56,4 +56,8 @@ jobs:
       CW_SETTINGS: ${{ vars.CW_SETTINGS }}
       CW_MCP: ${{ vars.CW_MCP }}
       CW_EXT_ENV: ${{ vars.CW_EXT_ENV }}
+      # Optional: extra instructions appended at the end of every instruction
+      # prompt — same shape as the other extension-env providers, adjustable
+      # in the repo's variables. Blank or absent, it is inert. Requires a
+      # factory that declares the secret (see the pin).
       CW_EXTRA_INSTRUCTIONS: ${{ vars.CW_EXTRA_INSTRUCTIONS }}
