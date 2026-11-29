@@ -388,6 +388,12 @@ jobs:
         id: relay
         run: |
           [ -f "$RUNNER_TEMP/cw-runtime/.github/scripts/stage3_extract.py" ] || { echo "a stage job dies on a missing stashed runtime file: stage3_extract.py"; exit 1; }
+          # actions/upload-artifact does not preserve the executable bit —
+          # restore it on the installed pi so the stage can execute it
+          if [ -d "$RUNNER_TEMP/cw-pi/bin" ]; then
+            find "$RUNNER_TEMP/cw-pi/bin" -maxdepth 1 \( -type f -o -type l \) -exec chmod +x {} + 2>/dev/null || true
+            find "$RUNNER_TEMP/cw-pi" -type f -exec grep -l '^#!' {} + 2>/dev/null | xargs -r chmod +x 2>/dev/null || true
+          fi
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
@@ -462,6 +468,12 @@ jobs:
         id: relay
         run: |
           [ -f "$RUNNER_TEMP/cw-runtime/.github/scripts/stage4_extract_check.py" ] || { echo "a stage job dies on a missing stashed runtime file: stage4_extract_check.py"; exit 1; }
+          # actions/upload-artifact does not preserve the executable bit —
+          # restore it on the installed pi so the stage can execute it
+          if [ -d "$RUNNER_TEMP/cw-pi/bin" ]; then
+            find "$RUNNER_TEMP/cw-pi/bin" -maxdepth 1 \( -type f -o -type l \) -exec chmod +x {} + 2>/dev/null || true
+            find "$RUNNER_TEMP/cw-pi" -type f -exec grep -l '^#!' {} + 2>/dev/null | xargs -r chmod +x 2>/dev/null || true
+          fi
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
@@ -536,6 +548,12 @@ jobs:
         id: relay
         run: |
           [ -f "$RUNNER_TEMP/cw-runtime/.github/scripts/stage5_update.py" ] || { echo "a stage job dies on a missing stashed runtime file: stage5_update.py"; exit 1; }
+          # actions/upload-artifact does not preserve the executable bit —
+          # restore it on the installed pi so the stage can execute it
+          if [ -d "$RUNNER_TEMP/cw-pi/bin" ]; then
+            find "$RUNNER_TEMP/cw-pi/bin" -maxdepth 1 \( -type f -o -type l \) -exec chmod +x {} + 2>/dev/null || true
+            find "$RUNNER_TEMP/cw-pi" -type f -exec grep -l '^#!' {} + 2>/dev/null | xargs -r chmod +x 2>/dev/null || true
+          fi
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
@@ -610,6 +628,12 @@ jobs:
         id: relay
         run: |
           [ -f "$RUNNER_TEMP/cw-runtime/.github/scripts/stage6_update_check.py" ] || { echo "a stage job dies on a missing stashed runtime file: stage6_update_check.py"; exit 1; }
+          # actions/upload-artifact does not preserve the executable bit —
+          # restore it on the installed pi so the stage can execute it
+          if [ -d "$RUNNER_TEMP/cw-pi/bin" ]; then
+            find "$RUNNER_TEMP/cw-pi/bin" -maxdepth 1 \( -type f -o -type l \) -exec chmod +x {} + 2>/dev/null || true
+            find "$RUNNER_TEMP/cw-pi" -type f -exec grep -l '^#!' {} + 2>/dev/null | xargs -r chmod +x 2>/dev/null || true
+          fi
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
@@ -684,6 +708,12 @@ jobs:
         id: relay
         run: |
           [ -f "$RUNNER_TEMP/cw-runtime/.github/scripts/stage7_plan.py" ] || { echo "a stage job dies on a missing stashed runtime file: stage7_plan.py"; exit 1; }
+          # actions/upload-artifact does not preserve the executable bit —
+          # restore it on the installed pi so the stage can execute it
+          if [ -d "$RUNNER_TEMP/cw-pi/bin" ]; then
+            find "$RUNNER_TEMP/cw-pi/bin" -maxdepth 1 \( -type f -o -type l \) -exec chmod +x {} + 2>/dev/null || true
+            find "$RUNNER_TEMP/cw-pi" -type f -exec grep -l '^#!' {} + 2>/dev/null | xargs -r chmod +x 2>/dev/null || true
+          fi
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
@@ -758,6 +788,12 @@ jobs:
         id: relay
         run: |
           [ -f "$RUNNER_TEMP/cw-runtime/.github/scripts/stage8_plan_check.py" ] || { echo "a stage job dies on a missing stashed runtime file: stage8_plan_check.py"; exit 1; }
+          # actions/upload-artifact does not preserve the executable bit —
+          # restore it on the installed pi so the stage can execute it
+          if [ -d "$RUNNER_TEMP/cw-pi/bin" ]; then
+            find "$RUNNER_TEMP/cw-pi/bin" -maxdepth 1 \( -type f -o -type l \) -exec chmod +x {} + 2>/dev/null || true
+            find "$RUNNER_TEMP/cw-pi" -type f -exec grep -l '^#!' {} + 2>/dev/null | xargs -r chmod +x 2>/dev/null || true
+          fi
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
@@ -832,6 +868,12 @@ jobs:
         id: relay
         run: |
           [ -f "$RUNNER_TEMP/cw-runtime/.github/scripts/stage9_dependency_upgrade.py" ] || { echo "a stage job dies on a missing stashed runtime file: stage9_dependency_upgrade.py"; exit 1; }
+          # actions/upload-artifact does not preserve the executable bit —
+          # restore it on the installed pi so the stage can execute it
+          if [ -d "$RUNNER_TEMP/cw-pi/bin" ]; then
+            find "$RUNNER_TEMP/cw-pi/bin" -maxdepth 1 \( -type f -o -type l \) -exec chmod +x {} + 2>/dev/null || true
+            find "$RUNNER_TEMP/cw-pi" -type f -exec grep -l '^#!' {} + 2>/dev/null | xargs -r chmod +x 2>/dev/null || true
+          fi
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
@@ -906,6 +948,12 @@ jobs:
         id: relay
         run: |
           [ -f "$RUNNER_TEMP/cw-runtime/.github/scripts/stage10_implement.py" ] || { echo "a stage job dies on a missing stashed runtime file: stage10_implement.py"; exit 1; }
+          # actions/upload-artifact does not preserve the executable bit —
+          # restore it on the installed pi so the stage can execute it
+          if [ -d "$RUNNER_TEMP/cw-pi/bin" ]; then
+            find "$RUNNER_TEMP/cw-pi/bin" -maxdepth 1 \( -type f -o -type l \) -exec chmod +x {} + 2>/dev/null || true
+            find "$RUNNER_TEMP/cw-pi" -type f -exec grep -l '^#!' {} + 2>/dev/null | xargs -r chmod +x 2>/dev/null || true
+          fi
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
@@ -980,6 +1028,12 @@ jobs:
         id: relay
         run: |
           [ -f "$RUNNER_TEMP/cw-runtime/.github/scripts/stage11_implement_check.py" ] || { echo "a stage job dies on a missing stashed runtime file: stage11_implement_check.py"; exit 1; }
+          # actions/upload-artifact does not preserve the executable bit —
+          # restore it on the installed pi so the stage can execute it
+          if [ -d "$RUNNER_TEMP/cw-pi/bin" ]; then
+            find "$RUNNER_TEMP/cw-pi/bin" -maxdepth 1 \( -type f -o -type l \) -exec chmod +x {} + 2>/dev/null || true
+            find "$RUNNER_TEMP/cw-pi" -type f -exec grep -l '^#!' {} + 2>/dev/null | xargs -r chmod +x 2>/dev/null || true
+          fi
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
@@ -1054,6 +1108,12 @@ jobs:
         id: relay
         run: |
           [ -f "$RUNNER_TEMP/cw-runtime/.github/scripts/stage12_test_review.py" ] || { echo "a stage job dies on a missing stashed runtime file: stage12_test_review.py"; exit 1; }
+          # actions/upload-artifact does not preserve the executable bit —
+          # restore it on the installed pi so the stage can execute it
+          if [ -d "$RUNNER_TEMP/cw-pi/bin" ]; then
+            find "$RUNNER_TEMP/cw-pi/bin" -maxdepth 1 \( -type f -o -type l \) -exec chmod +x {} + 2>/dev/null || true
+            find "$RUNNER_TEMP/cw-pi" -type f -exec grep -l '^#!' {} + 2>/dev/null | xargs -r chmod +x 2>/dev/null || true
+          fi
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
@@ -1128,6 +1188,12 @@ jobs:
         id: relay
         run: |
           [ -f "$RUNNER_TEMP/cw-runtime/.github/scripts/stage13_pr_open.py" ] || { echo "a stage job dies on a missing stashed runtime file: stage13_pr_open.py"; exit 1; }
+          # actions/upload-artifact does not preserve the executable bit —
+          # restore it on the installed pi so the stage can execute it
+          if [ -d "$RUNNER_TEMP/cw-pi/bin" ]; then
+            find "$RUNNER_TEMP/cw-pi/bin" -maxdepth 1 \( -type f -o -type l \) -exec chmod +x {} + 2>/dev/null || true
+            find "$RUNNER_TEMP/cw-pi" -type f -exec grep -l '^#!' {} + 2>/dev/null | xargs -r chmod +x 2>/dev/null || true
+          fi
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
@@ -1202,6 +1268,12 @@ jobs:
         id: relay
         run: |
           [ -f "$RUNNER_TEMP/cw-runtime/.github/scripts/stage14_pr_gates.py" ] || { echo "a stage job dies on a missing stashed runtime file: stage14_pr_gates.py"; exit 1; }
+          # actions/upload-artifact does not preserve the executable bit —
+          # restore it on the installed pi so the stage can execute it
+          if [ -d "$RUNNER_TEMP/cw-pi/bin" ]; then
+            find "$RUNNER_TEMP/cw-pi/bin" -maxdepth 1 \( -type f -o -type l \) -exec chmod +x {} + 2>/dev/null || true
+            find "$RUNNER_TEMP/cw-pi" -type f -exec grep -l '^#!' {} + 2>/dev/null | xargs -r chmod +x 2>/dev/null || true
+          fi
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
