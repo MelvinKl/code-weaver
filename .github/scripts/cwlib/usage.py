@@ -39,6 +39,31 @@ def _cost_table():
     return table
 
 
+def _counts(usage):
+    """The token counts of one pi call, from either usage shape: the pi
+    session's (input / output / cacheRead / cacheWrite) or the legacy
+    spelling (input_tokens / output_tokens / cache_read_input_tokens /
+    cache_creation_input_tokens)."""
+    tin = usage.get("input_tokens")
+    tout = usage.get("output_tokens")
+    cache_r = usage.get("cache_read_input_tokens")
+    cache_w = usage.get("cache_creation_input_tokens")
+    if tin is None and tout is None:
+        # the pi session shape
+        tin = usage.get("input")
+        tout = usage.get("output")
+        cache_r = usage.get("cacheRead")
+        cache_w = usage.get("cacheWrite")
+    try:
+        tin = int(tin or 0)
+        tout = int(tout or 0)
+        cache_r = int(cache_r or 0)
+        cache_w = int(cache_w or 0)
+    except (TypeError, ValueError):
+        tin = tout = cache_r = cache_w = 0
+    return tin, tout, cache_r, cache_w
+
+
 def record(stage, index, usage, model):
     """Record one pi call's usage. A call that left no usage record
     (usage is None) contributes nothing to the totals."""
@@ -63,10 +88,7 @@ def record(stage, index, usage, model):
             return float(v) if v is not None else 0.0
         except (TypeError, ValueError):
             return 0.0
-    tin = usage.get("input_tokens") or 0
-    tout = usage.get("output_tokens") or 0
-    cache_r = usage.get("cache_read_input_tokens") or 0
-    cache_w = usage.get("cache_creation_input_tokens") or 0
+    tin, tout, cache_r, cache_w = _counts(usage)
     billed_in = max(0, tin - cache_r - cache_w)
     cost = (billed_in * per_m("input") + tout * per_m("output")
             + cache_r * per_m("cacheRead", "cache_read")

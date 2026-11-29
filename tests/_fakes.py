@@ -730,7 +730,11 @@ if session_dir:
     usage = spec.get("usage")
     doc = {"type": "message", "message": {"role": "assistant",
             "content": [{"type": "text", "text": reply}],
-            "usage": usage if usage is not None else {"input_tokens": 10, "output_tokens": 5}}}
+            "usage": usage if usage is not None else {
+                "input": 10, "output": 5, "cacheRead": 0, "cacheWrite": 0,
+                "totalTokens": 15,
+                "cost": {"input": 0, "output": 0, "cacheRead": 0,
+                        "cacheWrite": 0, "total": 0}}}}
     with open(os.path.join(session_dir, "session.jsonl"), "w", encoding="utf-8") as f:
         f.write(json.dumps(doc) + "\n")
 sys.exit(int(spec.get("exit", 0)))
@@ -837,7 +841,10 @@ if session_dir:
     doc = {"type": "message", "message": {"role": "assistant",
             "content": [{"type": "text", "text": reply}],
             "usage": usage if usage is not None else
-            {"input_tokens": 10, "output_tokens": 5}}}
+            {"input": 10, "output": 5, "cacheRead": 0, "cacheWrite": 0,
+             "totalTokens": 15,
+             "cost": {"input": 0, "output": 0, "cacheRead": 0,
+                     "cacheWrite": 0, "total": 0}}}}
     with open(os.path.join(session_dir, "session.jsonl"), "w",
               encoding="utf-8") as f:
         f.write(json.dumps(doc) + "\n")

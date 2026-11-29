@@ -212,3 +212,70 @@ def test_a_bounded_loop_stops_on_success_or_cap_not_tokens():
         check("cap" in src, "%s's stop condition reads its cap value" % name)
         check(problem_word.lower() in src.lower(),
               "%s's stop condition reads its problem condition" % name)
+
+
+def test_the_report_reads_pi_session_usage():
+    """cost-and-token-usage.feature::The final report lists the run's token usage and total cost
+
+    Given a pi call whose session records the current pi usage shape
+    (input / output / cacheRead / cacheWrite / totalTokens / cost)
+    When the report stage assembles the usage totals
+    Then the reported input and output tokens are the call's counts, not 0"""
+    from cwlib import usage
+    runner = FakeRunner()
+    runner.start()
+    try:
+        usage.record("implement", 1,
+                     {"input": 1200, "output": 320,
+                      "cacheRead": 200, "cacheWrite": 100,
+                      "totalTokens": 1620,
+                      "cost": {"input": 0, "output": 0, "cacheRead": 0,
+                               "cacheWrite": 0, "total": 0}},
+                     "p/m")
+        totals = usage.totals()
+        lines = usage.usage_lines()
+    finally:
+        runner.stop()
+    check_eq(totals["input"], 1200, "the reported input tokens are the call's counts")
+    check_eq(totals["output"], 320, "the reported output tokens are the call's counts")
+    check("1200" in lines[0] and "320" in lines[1],
+          "the report lists the counts (%s / %s)" % (lines[0], lines[1]))
+
+
+def test_pi_session_usage_is_picked_up_from_the_session_dir():
+    """cost-and-token-usage.feature::Each pi call's token usage is recorded as the run proceeds
+
+    Given a pi call whose session dir holds a message record with the current
+    pi usage shape
+    When the run parses the session
+    Then the call's input and output token counts are recorded in the run's
+    state"""
+    import tempfile
+    from cwlib import pi as pimo
+    from cwlib import usage
+    runner = FakeRunner()
+    runner.start()
+    try:
+        session_dir = tempfile.mkdtemp(prefix="cw-pisession-")
+        doc = {"type": "message", "id": "abc", "parentId": None,
+               "timestamp": "2026-11-29T12:00:00.000Z",
+               "message": {"role": "assistant",
+                           "content": [{"type": "text", "text": "done"}],
+                           "provider": "llama-swap", "model": "Qwen3.8",
+                           "usage": {"input": 800, "output": 90,
+                                     "cacheRead": 300, "cacheWrite": 50,
+                                     "totalTokens": 1240,
+                                     "cost": {"input": 0, "output": 0,
+                                              "cacheRead": 0, "cacheWrite": 0,
+                                              "total": 0}}}}
+        import os
+        with open(os.path.join(session_dir, "2026-11-29T12-00-00_abc.jsonl"), "w") as f:
+            f.write(__import__("json").dumps(doc) + "\n")
+        u = pimo._session_usage(session_dir)
+        check(u is not None, "the session's usage record is parsed")
+        usage.record("extract", 1, u, "llama-swap/Qwen3.8")
+        totals = usage.totals()
+    finally:
+        runner.stop()
+    check_eq(totals["input"], 800, "the reported input tokens are the session's counts")
+    check_eq(totals["output"], 90, "the reported output tokens are the session's counts")
