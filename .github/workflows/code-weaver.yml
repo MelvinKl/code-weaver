@@ -56,3 +56,4 @@ jobs:
       CW_SETTINGS: ${{ vars.CW_SETTINGS }}
       CW_MCP: ${{ vars.CW_MCP }}
       CW_EXT_ENV: ${{ vars.CW_EXT_ENV }}
+      CW_EXTRA_INSTRUCTIONS: ${{ vars.CW_EXTRA_INSTRUCTIONS }}
