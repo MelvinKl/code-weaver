@@ -237,6 +237,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
       - name: Upload the stashed runtime tree
         if: always()
         uses: actions/upload-artifact@v4
@@ -352,6 +353,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
 
   extract:
     name: 3 — requirement-extraction
@@ -397,6 +399,12 @@ jobs:
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
+          # actions/download-artifact flattens symlinks into regular files —
+          # the installed pi's bin/pi is a symlink to the package entry;
+          # restore it so the run's pi invocations resolve the entry
+          if [ -f "$RUNNER_TEMP/cw-pi/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" ]; then
+            ln -sf "../lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$RUNNER_TEMP/cw-pi/bin/pi"
+          fi
           if [ -f "$RUNNER_TEMP/cw-pi/bin/pi" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/bin/pi" > "$RUNNER_TEMP/cw-state/CW_PI_BIN"
           fi
@@ -432,6 +440,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
 
   extract-check:
     name: 4 — requirement-check (guard)
@@ -477,6 +486,12 @@ jobs:
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
+          # actions/download-artifact flattens symlinks into regular files —
+          # the installed pi's bin/pi is a symlink to the package entry;
+          # restore it so the run's pi invocations resolve the entry
+          if [ -f "$RUNNER_TEMP/cw-pi/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" ]; then
+            ln -sf "../lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$RUNNER_TEMP/cw-pi/bin/pi"
+          fi
           if [ -f "$RUNNER_TEMP/cw-pi/bin/pi" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/bin/pi" > "$RUNNER_TEMP/cw-state/CW_PI_BIN"
           fi
@@ -512,6 +527,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
 
   update:
     name: 5 — update
@@ -557,6 +573,12 @@ jobs:
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
+          # actions/download-artifact flattens symlinks into regular files —
+          # the installed pi's bin/pi is a symlink to the package entry;
+          # restore it so the run's pi invocations resolve the entry
+          if [ -f "$RUNNER_TEMP/cw-pi/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" ]; then
+            ln -sf "../lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$RUNNER_TEMP/cw-pi/bin/pi"
+          fi
           if [ -f "$RUNNER_TEMP/cw-pi/bin/pi" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/bin/pi" > "$RUNNER_TEMP/cw-state/CW_PI_BIN"
           fi
@@ -592,6 +614,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
 
   update-check:
     name: 6 — update-check (guard)
@@ -637,6 +660,12 @@ jobs:
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
+          # actions/download-artifact flattens symlinks into regular files —
+          # the installed pi's bin/pi is a symlink to the package entry;
+          # restore it so the run's pi invocations resolve the entry
+          if [ -f "$RUNNER_TEMP/cw-pi/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" ]; then
+            ln -sf "../lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$RUNNER_TEMP/cw-pi/bin/pi"
+          fi
           if [ -f "$RUNNER_TEMP/cw-pi/bin/pi" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/bin/pi" > "$RUNNER_TEMP/cw-state/CW_PI_BIN"
           fi
@@ -672,6 +701,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
 
   plan:
     name: 7 — plan
@@ -717,6 +747,12 @@ jobs:
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
+          # actions/download-artifact flattens symlinks into regular files —
+          # the installed pi's bin/pi is a symlink to the package entry;
+          # restore it so the run's pi invocations resolve the entry
+          if [ -f "$RUNNER_TEMP/cw-pi/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" ]; then
+            ln -sf "../lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$RUNNER_TEMP/cw-pi/bin/pi"
+          fi
           if [ -f "$RUNNER_TEMP/cw-pi/bin/pi" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/bin/pi" > "$RUNNER_TEMP/cw-state/CW_PI_BIN"
           fi
@@ -752,6 +788,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
 
   plan-check:
     name: 8 — plan-check (guard)
@@ -797,6 +834,12 @@ jobs:
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
+          # actions/download-artifact flattens symlinks into regular files —
+          # the installed pi's bin/pi is a symlink to the package entry;
+          # restore it so the run's pi invocations resolve the entry
+          if [ -f "$RUNNER_TEMP/cw-pi/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" ]; then
+            ln -sf "../lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$RUNNER_TEMP/cw-pi/bin/pi"
+          fi
           if [ -f "$RUNNER_TEMP/cw-pi/bin/pi" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/bin/pi" > "$RUNNER_TEMP/cw-state/CW_PI_BIN"
           fi
@@ -832,6 +875,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
 
   dependency-upgrade:
     name: 9 — dependency-upgrade
@@ -877,6 +921,12 @@ jobs:
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
+          # actions/download-artifact flattens symlinks into regular files —
+          # the installed pi's bin/pi is a symlink to the package entry;
+          # restore it so the run's pi invocations resolve the entry
+          if [ -f "$RUNNER_TEMP/cw-pi/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" ]; then
+            ln -sf "../lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$RUNNER_TEMP/cw-pi/bin/pi"
+          fi
           if [ -f "$RUNNER_TEMP/cw-pi/bin/pi" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/bin/pi" > "$RUNNER_TEMP/cw-state/CW_PI_BIN"
           fi
@@ -912,6 +962,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
 
   implement:
     name: 10 — implement
@@ -957,6 +1008,12 @@ jobs:
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
+          # actions/download-artifact flattens symlinks into regular files —
+          # the installed pi's bin/pi is a symlink to the package entry;
+          # restore it so the run's pi invocations resolve the entry
+          if [ -f "$RUNNER_TEMP/cw-pi/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" ]; then
+            ln -sf "../lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$RUNNER_TEMP/cw-pi/bin/pi"
+          fi
           if [ -f "$RUNNER_TEMP/cw-pi/bin/pi" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/bin/pi" > "$RUNNER_TEMP/cw-state/CW_PI_BIN"
           fi
@@ -992,6 +1049,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
 
   implement-check:
     name: 11 — implement-check (guard)
@@ -1037,6 +1095,12 @@ jobs:
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
+          # actions/download-artifact flattens symlinks into regular files —
+          # the installed pi's bin/pi is a symlink to the package entry;
+          # restore it so the run's pi invocations resolve the entry
+          if [ -f "$RUNNER_TEMP/cw-pi/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" ]; then
+            ln -sf "../lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$RUNNER_TEMP/cw-pi/bin/pi"
+          fi
           if [ -f "$RUNNER_TEMP/cw-pi/bin/pi" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/bin/pi" > "$RUNNER_TEMP/cw-state/CW_PI_BIN"
           fi
@@ -1072,6 +1136,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
 
   test-review:
     name: 12 — test-and-review
@@ -1117,6 +1182,12 @@ jobs:
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
+          # actions/download-artifact flattens symlinks into regular files —
+          # the installed pi's bin/pi is a symlink to the package entry;
+          # restore it so the run's pi invocations resolve the entry
+          if [ -f "$RUNNER_TEMP/cw-pi/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" ]; then
+            ln -sf "../lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$RUNNER_TEMP/cw-pi/bin/pi"
+          fi
           if [ -f "$RUNNER_TEMP/cw-pi/bin/pi" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/bin/pi" > "$RUNNER_TEMP/cw-state/CW_PI_BIN"
           fi
@@ -1152,6 +1223,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
 
   pr-open:
     name: 13 — pr-open
@@ -1197,6 +1269,12 @@ jobs:
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
+          # actions/download-artifact flattens symlinks into regular files —
+          # the installed pi's bin/pi is a symlink to the package entry;
+          # restore it so the run's pi invocations resolve the entry
+          if [ -f "$RUNNER_TEMP/cw-pi/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" ]; then
+            ln -sf "../lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$RUNNER_TEMP/cw-pi/bin/pi"
+          fi
           if [ -f "$RUNNER_TEMP/cw-pi/bin/pi" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/bin/pi" > "$RUNNER_TEMP/cw-state/CW_PI_BIN"
           fi
@@ -1232,6 +1310,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
 
   pr-gates:
     name: 14 — pr-gates
@@ -1277,6 +1356,12 @@ jobs:
           if [ -d "$RUNNER_TEMP/cw-pi/agent" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/agent" > "$RUNNER_TEMP/cw-state/CW_AGENT_DIR"
           fi
+          # actions/download-artifact flattens symlinks into regular files —
+          # the installed pi's bin/pi is a symlink to the package entry;
+          # restore it so the run's pi invocations resolve the entry
+          if [ -f "$RUNNER_TEMP/cw-pi/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" ]; then
+            ln -sf "../lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$RUNNER_TEMP/cw-pi/bin/pi"
+          fi
           if [ -f "$RUNNER_TEMP/cw-pi/bin/pi" ]; then
             printf '%s' "$RUNNER_TEMP/cw-pi/bin/pi" > "$RUNNER_TEMP/cw-state/CW_PI_BIN"
           fi
@@ -1312,6 +1397,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
 
   report:
     name: 15 — report
@@ -1407,3 +1493,4 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          overwrite: true
