@@ -64,6 +64,10 @@ files.
 | `auto-update` | `true` | Run the update stage |
 | `deps-install-cmd` | — | The target-declared step that installs the project's dependencies |
 
+The optional `CW_EXTRA_INSTRUCTIONS` env var may be set to append a value
+at the end of every instruction prompt the factory renders. When unset, no
+prompt changes.
+
 There is no token budget in the configuration surface: the bounded loops
 stop on success or their iteration cap, not on token spend. The run's cost
 and token usage are reported by the report stage instead.
@@ -150,7 +154,7 @@ a GitHub secret — never in the repo.
 ## The requirements oracle
 
 The factory's own requirements — the Gherkin scenarios it holds itself to —
-live in `requirements/`: **17 feature files** holding **192 scenarios**,
+live in `requirements/`: **17 feature files** holding **195 scenarios**,
 structured by topic (each feature file owns a topic). Every scenario is
 wired into the test suite under `tests/` and runs as an executable
 acceptance test via `make test`. The arc42 chapters under `docs/` state the

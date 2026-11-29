@@ -57,7 +57,7 @@ Feature: Run cost and token usage in the report, token budget removed
     When a target configures the factory and the table is read
     Then the settings and the table contain no max-tokens input and no token budget
     And the resolved configuration recorded in the workflow log has no token budget
-    And the max-loops setting stays configurable at its default of 5, still listed by the table
+    And the max-loops setting stays configurable at its default of 25, still listed by the table
 
   @issue-43 @safety
   Scenario: The bounded loops stop on success or their iteration cap, not on token spend

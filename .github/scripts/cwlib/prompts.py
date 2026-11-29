@@ -38,11 +38,19 @@ def load(name):
 
 def render(name, values):
     """Render one template. Values substitute {{NAME}} placeholders; an
-    empty value renders as an empty line and removes its section's marker."""
+    empty value renders as an empty line and removes its section's marker.
+
+    When the optional CW_EXTRA_INSTRUCTIONS env var is set (a blank value
+    reads as empty), its value is appended at the end of the rendered
+    prompt, separated from the template body by a blank line; when unset,
+    the returned text is byte-identical to the rendered template."""
     text = load(name)
     for key, value in values.items():
         value = "" if value is None else str(value)
         text = text.replace("{{%s}}" % key, value)
+    extra = os.environ.get("CW_EXTRA_INSTRUCTIONS", "").strip()
+    if extra:
+        text = text.rstrip() + "\n\n" + extra + "\n"
     return text
 
 

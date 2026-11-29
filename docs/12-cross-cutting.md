@@ -24,4 +24,7 @@ persistent diagnosis on the runner.
 target repo via workflow inputs; a declared timeout that fails the
 trigger's validation ends the run before any stage runs; the resolved
 configuration is recorded in the workflow log for audit, never committed to
-the repo.
+the repo. The optional `CW_EXTRA_INSTRUCTIONS` env var may be set to append
+its value at the end of every instruction prompt the factory renders — the
+shared render path appends it when the var is set and leaves prompts
+unchanged when unset; it is an env var, not a workflow input.

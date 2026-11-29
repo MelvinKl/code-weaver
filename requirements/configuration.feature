@@ -20,12 +20,6 @@ Feature: Configuration surface
     Then the PR is opened against develop
 
   @config
-  Scenario: The target branch is configurable
-    Given the default TARGET_BRANCH is "main"
-    When a target sets TARGET_BRANCH to "develop"
-    Then the PR is opened against develop
-
-  @config
   Scenario: The git author is configurable
     Given the GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL are set 
     Then all git actions use those values (pi invocations and deterministic invocations through helper functions)
@@ -33,7 +27,7 @@ Feature: Configuration surface
   
   @config
   Scenario: Additional env vars are configurable
-    Given the EXTENSION_ENV are set with .env type format
+    Given the extension's environment variables are provided as a GitHub secret in ".env" style
     Then all cli calls set the env vars
 
   @config
@@ -159,3 +153,12 @@ Feature: Configuration surface
     When the stage classifies the call's non-zero exit
     Then it retries the iteration, consuming the budget
     And only a failure that produced output fails the stage
+
+  @config
+  Scenario: An optional extra-instructions env var is appended to every instruction prompt
+    Given a stage builds its instruction prompt
+    When the optional extra-instructions env var is set
+    Then the var's value is added at the end of the rendered prompt
+    And every instruction prompt the factory renders carries it
+    When the env var is unset
+    Then the rendered prompts are unchanged
