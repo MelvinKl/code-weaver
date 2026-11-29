@@ -515,3 +515,43 @@ def test_a_skipped_extraction_stage_is_reported_as_skipped():
           "the stage summary lists the extraction stage as skipped")
     check("- extract: stage complete" not in body,
           "the summary does not report the stage as 'stage complete'")
+
+
+def test_the_ai_activity_commit_is_skipped_where_the_tree_is_clean():
+    """reporting.feature::The AI-activity commit is skipped where the tree is clean
+
+    Given the report stage ran
+    And the working tree is clean
+    When the report stage commits the AI-activity section
+    Then the stage skips the empty commit instead of failing"""
+    runner, fakegh = _runner()
+    _full_pipeline_state(runner, "success")
+    import cwlib.gitx as gitx
+    docs = {"README.md": "# target\n",
+            "docs/01-introduction.md": "# 1 Intro\n"}
+    for path, content in docs.items():
+        p = os.path.join(runner.workspace, path)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(content)
+    fakegit = FakeGit(runner.workspace, initial_files=docs)
+    fakegit.config = {"user.name": "CW", "user.email": "cw@cw"}
+    ctxs = [install_fake_gh(fakegh), install_fake_git(fakegit)]
+    for c in ctxs:
+        c.__enter__()
+    try:
+        with chdir(runner.workspace):
+            committed = gitx.commit_if_dirty(
+                os.environ.get("GITHUB_WORKSPACE"),
+                "code-weaver: AI-activity section",
+                identity="report")
+    finally:
+        for c in reversed(ctxs):
+            c.__exit__(None, None, None)
+        runner.stop()
+    check_eq(committed, False,
+             "a clean tree is a skip, not a failure")
+    work = [c for sha, c in fakegit.commits.items()
+            if c["message"] != "baseline"]
+    check_eq(work, [],
+             "no empty commit is recorded (%r)" % (work,))

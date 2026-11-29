@@ -125,13 +125,15 @@ def fix_gates(resolved, runs, iteration):
             "the gate-fix pi call failed (exit %d)" % result.exit_code)
     # the fix lands on the AI branch: commit and push so the PR's new head
     # triggers fresh runs
-    gitx.commit(os.environ.get("GITHUB_WORKSPACE"),
-                "code-weaver: gate fix (iteration %d)" % iteration,
-                identity=STAGE)
-    branch = state.read("AI_BRANCH", "")
-    if branch:
-        gitx.push(os.environ.get("GITHUB_WORKSPACE"), "origin", branch,
-                  identity=STAGE)
+    if gitx.commit_if_dirty(os.environ.get("GITHUB_WORKSPACE"),
+                             "code-weaver: gate fix (iteration %d)" % iteration,
+                             identity=STAGE):
+        branch = state.read("AI_BRANCH", "")
+        if branch:
+            gitx.push(os.environ.get("GITHUB_WORKSPACE"), "origin", branch,
+                      identity=STAGE)
+    else:
+        logx.stage_log(STAGE, "no working-tree changes to commit — the gate fix commit is skipped")
     return result
 
 

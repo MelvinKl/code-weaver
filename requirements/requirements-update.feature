@@ -42,3 +42,11 @@ Feature: The update stage
     When the update stage runs
     Then the prohibited requirement is left at its current version
     And the requirements no Gherkin requirement prohibits are updated to the newest version
+
+  @update
+  Scenario: An update with no working-tree changes commits nothing
+    Given the update stage finished
+    And the working tree is clean
+    When the update stage commits the work
+    Then the stage skips the empty commit instead of failing
+    And the stage completes

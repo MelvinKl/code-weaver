@@ -241,15 +241,19 @@ class FakeGit(object):
         head_tree = self.tree(self.head) if self.head else {}
         lines = []
         work = {}
+        patterns = self._exclude_patterns()
         for path in os.listdir(self.workspace):
             p = os.path.join(self.workspace, path)
             if os.path.isfile(p):
-                work[path] = open(p, "r", encoding="utf-8").read()
+                if not self._excluded(path, patterns):
+                    work[path] = open(p, "r", encoding="utf-8").read()
             elif os.path.isdir(p) and not path.startswith("."):
                 for root, _dirs, fs in os.walk(p):
                     for f in fs:
                         full = os.path.join(root, f)
                         rel = os.path.relpath(full, self.workspace)
+                        if self._excluded(rel, patterns):
+                            continue
                         work[rel] = open(full, "r", encoding="utf-8").read()
         for path in sorted(set(work) | set(head_tree)):
             if path in work and path not in head_tree:

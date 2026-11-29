@@ -233,13 +233,16 @@ def body(resolved):
                 % (fix_result.exit_code, fix_result.output[:300]))
         else:
             audit_note = ""
-            gitx.commit(os.environ.get("GITHUB_WORKSPACE"),
-                        "code-weaver: test-and-review fix (iteration %d)" % iteration,
-                        identity=STAGE)
-            branch = state.read("AI_BRANCH", "")
-            if branch:
-                gitx.push(os.environ.get("GITHUB_WORKSPACE"), "origin", branch,
-                          identity=STAGE)
+            if gitx.commit_if_dirty(os.environ.get("GITHUB_WORKSPACE"),
+                                     "code-weaver: test-and-review fix (iteration %d)" % iteration,
+                                     identity=STAGE):
+                branch = state.read("AI_BRANCH", "")
+                if branch:
+                    gitx.push(os.environ.get("GITHUB_WORKSPACE"), "origin", branch,
+                              identity=STAGE)
+            else:
+                logx.stage_log(STAGE, "no working-tree changes to commit — "
+                                      "the fix commit is skipped")
     # a red suite with a clean verdict is still a problem for the run
     stage.finish(STAGE, "complete")
 

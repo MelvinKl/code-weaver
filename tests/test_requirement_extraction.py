@@ -664,3 +664,30 @@ def test_an_empty_model_response_does_not_consume_the_loop_budget():
     check(rc != 0, "the bounded retry tolerance fails the stage where the model keeps returning empty")
     check("empty" in runner2.read_state("STAGE_EXTRACT_REASON", ""),
           "the failure names the empty responses")
+
+
+def test_an_extraction_with_no_working_tree_changes_commits_nothing():
+    """requirement-extraction.feature::An extraction with no working-tree changes commits nothing
+
+    Given the extraction stage's commit is reached
+    And the working tree is clean
+    When the extraction stage commits its delta
+    Then the stage skips the empty commit instead of failing"""
+    runner, fakegit = _runner()
+    import cwlib.gitx as gitx
+    ctx = install_fake_git(fakegit)
+    ctx.__enter__()
+    try:
+        committed = gitx.commit_if_dirty(
+            os.environ.get("GITHUB_WORKSPACE"),
+            "code-weaver: extraction for issue 7",
+            identity="extract")
+    finally:
+        ctx.__exit__(None, None, None)
+        runner.stop()
+    check_eq(committed, False,
+             "a clean tree is a skip, not a failure")
+    work = [c for sha, c in fakegit.commits.items()
+            if c["message"] != "baseline"]
+    check_eq(work, [],
+             "no empty commit is recorded (%r)" % (work,))

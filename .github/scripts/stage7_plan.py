@@ -222,13 +222,15 @@ def body(resolved):
         break
 
     if state.read("NO_PLAN") != "true":
-        gitx.commit(os.environ.get("GITHUB_WORKSPACE"),
-                    "code-weaver: plan for issue %s" % issue_number,
-                    identity=STAGE)
-        branch = state.read("AI_BRANCH", "")
-        if branch:
-            gitx.push(os.environ.get("GITHUB_WORKSPACE"), "origin", branch,
-                      identity=STAGE)
+        if gitx.commit_if_dirty(os.environ.get("GITHUB_WORKSPACE"),
+                                "code-weaver: plan for issue %s" % issue_number,
+                                identity=STAGE):
+            branch = state.read("AI_BRANCH", "")
+            if branch:
+                gitx.push(os.environ.get("GITHUB_WORKSPACE"), "origin", branch,
+                          identity=STAGE)
+        else:
+            logx.stage_log(STAGE, "no working-tree changes to commit — the plan commit is skipped")
         changed_files, _d, scenarios = changed_scenarios(resolved, run_baseline)
         state.write("PLAN_FILE", plan_file(resolved))
         state.write("PLAN_SCENARIOS", "\n".join(scenarios))

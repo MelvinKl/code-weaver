@@ -630,3 +630,40 @@ def test_no_test_process_calls_the_real_git():
         text = open(os.path.join(HERE, name), encoding="utf-8").read()
         check(not spawn.search(text),
               "%s never spawns a real git" % name)
+
+
+def test_a_test_and_review_fix_with_no_working_tree_changes_commits_nothing():
+    """test-and-review.feature::A test-and-review fix with no working-tree changes commits nothing
+
+    Given the test-and-review fix loop ran
+    And the working tree is clean
+    When the stage commits the fix
+    Then the stage skips the empty commit instead of failing
+    And the stage completes"""
+    stage12 = stage_module("stage12_test_review")
+    runner = FakeRunner(secrets={"GH_TOKEN": "tok"})
+    fakegit, fakegh = _setup(runner)
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        # the review flags the changed scenario unfulfilled → the fix loop runs
+        {"exit": 0, "reply": _review_verdict_reply(
+            [("the thing works", "unfulfilled", "red")]),
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+        # the fix call succeeds and changes nothing — the commit is skipped
+        {"exit": 0, "reply": "fixed",
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+        # the re-review judges the scenario fulfilled → zero problems
+        {"exit": 0, "reply": _review_verdict_reply(
+            [("the thing works", "fulfilled", "green")]),
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    rc = _run_stage(stage12, runner, fakegit, fakegh, scripted)
+    runner.stop()
+    check_eq(rc, 0, "a clean fix is not a crash")
+    fix_commits = [c for c in fakegit.commits.values()
+                   if "test-and-review fix" in c["message"]]
+    check_eq(fix_commits, [],
+             "the clean fix is skipped — no empty commit (%r)" % (fix_commits,))
+    log = runner.read_state("stage-log-test-review", "")
+    check("the fix commit is skipped" in log,
+          "the skip is logged (%r)" % log)

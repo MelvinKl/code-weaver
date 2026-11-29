@@ -247,6 +247,25 @@ def commit(cwd=None, message="", identity="stage", allow_empty=False):
         raise
 
 
+def commit_if_dirty(cwd, message, identity="stage"):
+    """Commit the working tree when it is dirty; otherwise skip.
+
+    Returns True when a commit landed, False when the tree was clean. A clean
+    tree is never a failure — a stage whose work is already committed (or a
+    no-op iteration, or a plan that is already written) must not crash on
+    "nothing to commit"; the caller decides what the skip means. A git read
+    that fails is treated as clean: the commit is simply not made.
+    """
+    try:
+        dirty = git(["status", "--porcelain"], cwd=cwd).strip()
+    except GitFailure:
+        dirty = ""
+    if not dirty:
+        return False
+    commit(cwd, message, identity=identity)
+    return True
+
+
 def _clear_lock(cwd=None):
     lock = os.path.join(cwd or workspace(), ".git", "index.lock")
     if not os.path.exists(lock):

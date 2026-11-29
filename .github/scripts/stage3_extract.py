@@ -215,12 +215,14 @@ def body(resolved):
     # unchanged input updates the same requirement file in place (named after
     # the topic the delta covers); no duplicate requirement files fork
     from cwlib import gitx
-    gitx.commit(os.environ.get("GITHUB_WORKSPACE"),
-                "code-weaver: extraction for issue %s" % state.read("ISSUE_NUMBER", ""),
-                identity=STAGE)
-    branch = state.read("AI_BRANCH", "")
-    if branch:
-        gitx.push(os.environ.get("GITHUB_WORKSPACE"), "origin", branch, identity=STAGE)
+    if gitx.commit_if_dirty(os.environ.get("GITHUB_WORKSPACE"),
+                            "code-weaver: extraction for issue %s" % state.read("ISSUE_NUMBER", ""),
+                            identity=STAGE):
+        branch = state.read("AI_BRANCH", "")
+        if branch:
+            gitx.push(os.environ.get("GITHUB_WORKSPACE"), "origin", branch, identity=STAGE)
+    else:
+        logx.stage_log(STAGE, "no working-tree changes to commit — the extraction commit is skipped")
     changed = guard.collect_changes(baseline, {"requirements_dir": resolved["requirements-dir"],
                                                "plan_dir": "", "issue_number": ""})
     req_changed = [f for f in changed if f.startswith(resolved["requirements-dir"].rstrip("/") + "/")]

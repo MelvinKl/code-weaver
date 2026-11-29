@@ -154,7 +154,7 @@ a GitHub secret — never in the repo.
 ## The requirements oracle
 
 The factory's own requirements — the Gherkin scenarios it holds itself to —
-live in `requirements/`: **17 feature files** holding **197 scenarios**,
+live in `requirements/`: **17 feature files** holding **203 scenarios**,
 structured by topic (each feature file owns a topic). Every scenario is
 wired into the test suite under `tests/` and runs as an executable
 acceptance test via `make test`. The arc42 chapters under `docs/` state the

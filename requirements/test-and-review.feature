@@ -107,3 +107,11 @@ Feature: Test and review loop
     When a test exercises code that calls git
     Then the test mocks that one function with an in-test fake
     And no test spawns the real git executable — the suite never reads the runner's git configuration and can never touch a real repository's state
+
+  @review
+  Scenario: A test-and-review fix with no working-tree changes commits nothing
+    Given the test-and-review fix loop ran
+    And the working tree is clean
+    When the stage commits the fix
+    Then the stage skips the empty commit instead of failing
+    And the stage completes

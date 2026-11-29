@@ -490,3 +490,63 @@ def test_a_closed_pr_for_the_same_branch_does_not_block_a_new_open_pr():
     check_eq(new_pr.get("state"), "open", "the new PR is open")
     check_eq(new_pr["head"]["ref"], "ai/code-weaver/7",
              "the new PR carries the run's AI branch")
+
+
+def test_a_gate_fix_with_no_working_tree_changes_commits_nothing():
+    """pr-and-gates.feature::A gate fix with no working-tree changes commits nothing
+
+    Given the gate-fix ran
+    And the working tree is clean
+    When the stage commits the gate fix
+    Then the stage skips the empty commit instead of failing
+    And the stage completes"""
+    gh = FakeGh(
+        pulls=[{"number": 42, "html_url": "u",
+                "head": {"ref": "ai/code-weaver/7", "sha": H1},
+                "base": {"ref": "main"}}],
+        runs=[{"run_id": 1, "workflow_name": "ci", "head_sha": H1,
+               "status": "completed", "conclusion": "failure"}])
+    runner, fakegit, gh = _runner(gh=gh, prestate={"PR_NUMBER": "42"})
+    stage14 = stage_module("stage14_pr_gates")
+    scripted = ScriptedPi(runner.tmp)
+    # the gate-fix call lands no change — the commit is skipped
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "fixed the failing gate",
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    real_get = gh.get
+
+    def counting_get(path, **kw):
+        if path.endswith("/pulls/42"):
+            counting_get.calls = getattr(counting_get, "calls", 0) + 1
+            _s, pull = real_get(path, **kw)
+            if counting_get.calls >= 2:
+                # the re-check polls the next head: the fix's push moves it
+                pull["head"]["sha"] = H2
+                if not any(r.get("head_sha") == H2 for r in gh.runs):
+                    gh.runs.append({"run_id": 2, "workflow_name": "ci",
+                                    "head_sha": H2,
+                                    "status": "completed", "conclusion": "success"})
+            return _s, pull
+        return real_get(path, **kw)
+
+    import cwlib.ghx as ghx
+    ctxs = [install_fake_gh(gh), install_fake_git(fakegit),
+            monkeypatch(ghx, "get", counting_get)]
+    for c in ctxs:
+        c.__enter__()
+    try:
+        with chdir(runner.workspace):
+            rc = stage14.main()
+    finally:
+        for c in reversed(ctxs):
+            c.__exit__(None, None, None)
+        runner.stop()
+    check_eq(rc, 0, "a clean gate-fix is not a crash")
+    fix_commits = [c for c in fakegit.commits.values()
+                   if "gate fix" in c["message"]]
+    check_eq(fix_commits, [],
+             "the clean gate fix is skipped — no empty commit (%r)" % (fix_commits,))
+    log = runner.read_state("stage-log-pr-gates", "")
+    check("the gate fix commit is skipped" in log,
+          "the skip is logged (%r)" % log)

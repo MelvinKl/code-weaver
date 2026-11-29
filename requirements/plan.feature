@@ -95,3 +95,11 @@ Feature: Planning
     Then the instructions name no requirement file as changed
     And the instructions carry the issue — its number, title and body — as what the plan must cover
     And the plan is written to plans/N.md like every other issue's plan
+
+  @plan
+  Scenario: A plan that is already committed and valid commits nothing
+    Given a re-triggered run whose plan file already exists and is valid
+    And the working tree is clean
+    When the plan stage commits the plan
+    Then the stage skips the empty commit instead of failing
+    And the plan still rides the state chain for the next stage

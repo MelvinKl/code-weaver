@@ -157,3 +157,27 @@ def test_gherkin_requirement_can_prohibit_an_update():
     check(runner.read_file("requirements/movable.feature")
           .startswith("Feature: movable\n  Scenario: newest"),
           "the requirements no Gherkin requirement prohibits are updated to the newest version")
+
+
+def test_an_update_with_no_working_tree_changes_commits_nothing():
+    """requirements-update.feature::An update with no working-tree changes commits nothing
+
+    Given the update stage finished
+    And the working tree is clean
+    When the update stage commits the work
+    Then the stage skips the empty commit instead of failing
+    And the stage completes"""
+    runner, gh, fakegit, fakepi, rc = _run_update(
+        prestate={"ISSUE_NUMBER": "7", "AI_BRANCH": "ai/code-weaver/7",
+                  "BASELINE_REF": "main", "EXT_ENV_DECLARED": "false"},
+        workspace_files={"requirements/one.feature": "Feature: one\n"},
+        fake_spec={"reply": "NO UPDATE", "exit": 0,
+                   "usage": {"input_tokens": 4, "output_tokens": 4}})
+    check_eq(rc, 0, "a clean tree at the update commit is not a crash")
+    work = [c for sha, c in fakegit.commits.items()
+            if c["message"] != "baseline"]
+    check_eq(work, [],
+             "no empty commit is recorded (%r)" % (work,))
+    log = runner.read_state("stage-log-update", "")
+    check("the update commit is skipped" in log,
+          "the skip is logged (%r)" % log)

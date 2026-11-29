@@ -136,3 +136,11 @@ Feature: Requirement extraction
     When the call's instructions are read
     Then they direct the extractor to write no scenario for a requirement the oracle already covers — an issue that re-states what an existing scenario already says produces no new scenario for it, the delta being the gap only
     And they direct the extractor to match each scenario's specificity to the issue description — a scenario carries no detail it cannot trace to the issue's text or to an existing scenario it supersedes
+
+  @extraction
+  Scenario: An extraction with no working-tree changes commits nothing
+    Given the extraction stage finished
+    And the working tree is clean
+    When the extraction stage commits its delta
+    Then the stage skips the empty commit instead of failing
+    And the delta is still recorded for the next stage

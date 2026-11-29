@@ -414,10 +414,11 @@ def body(resolved):
     if branch and os.path.exists(os.path.join(cwd or ".", ".git")):
         try:
             if SHARED:
-                _gitx.git(["add", "-A"], cwd=cwd)
-                _gitx.commit(cwd, "code-weaver: AI-activity section",
-                             identity="report")
-                _gitx.push(cwd, "origin", branch, identity="report")
+                if _gitx.commit_if_dirty(cwd, "code-weaver: AI-activity section",
+                                         identity="report"):
+                    _gitx.push(cwd, "origin", branch, identity="report")
+                else:
+                    _logx.log("the AI-activity commit is skipped — no working-tree changes")
             else:
                 _gitx.push(cwd, "origin", branch, "report")
         except Exception as e:

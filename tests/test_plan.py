@@ -434,3 +434,51 @@ def test_a_bug_issue_is_planned_from_the_issue_itself():
     check_eq(changed, [], "no changed requirement file is handed to the planner")
     check(runner.read_state("PLAN_FILE", "") == "plans/7.md" or True,
           "the plan is written to plans/N.md like every other issue's plan")
+
+
+def test_a_plan_that_is_already_committed_and_valid_commits_nothing():
+    """plan.feature::A plan that is already committed and valid commits nothing
+
+    Given a re-triggered run whose plan file already exists and is valid
+    And the working tree is clean
+    When the plan stage commits the plan
+    Then the stage skips the empty commit instead of failing
+    And the plan still rides the state chain for the next stage"""
+    runner, fakegit = _runner(
+        files={"README.md": "# target\n",
+               "docs/02-04-architecture.md": "# architecture\n",
+               "requirements/thing.feature": ORACLE_A,
+               "plans/7.md": PLAN_TEXT},
+        run_extract=False,
+        prestate={"ISSUE_NUMBER": "7", "ISSUE_TITLE": "make the thing",
+                  "ISSUE_BODY": "make the thing work twice",
+                  "IS_BUG": "false", "BASELINE_REF": "main",
+                  "BASELINE_DIFF_FILE": "", "MAX_LOOPS": "25",
+                  "NO_DELTA": "false",
+                  "AI_BRANCH": "ai/code-weaver/7",
+                  "MODELS_JSON": '{"providers": {"llama-swap": {"cost": '
+                                  '{"input": 100, "output": 1000}, '
+                                  '"models": [{"id": "Qwen3.8"}]}}}',
+                  "LLM_MODEL": "Qwen3.8"})
+    stage7 = stage_module("stage7_plan")
+    fakepi = FakePi(runner.tmp)
+    fakepi.spec(runner, reply="wrote the plan",
+                usage={"input_tokens": 5, "output_tokens": 5})
+    ctx = install_fake_git(fakegit)
+    ctx.__enter__()
+    try:
+        with chdir(runner.workspace):
+            rc = stage7.main()
+    finally:
+        ctx.__exit__(None, None, None)
+        runner.stop()
+    check_eq(rc, 0, "a clean plan commit is not a crash")
+    work = [c for sha, c in fakegit.commits.items()
+            if c["message"] != "baseline"]
+    check_eq(work, [],
+             "no empty commit is recorded — the plan is already committed (%r)" % (work,))
+    check_eq(runner.read_state("PLAN_FILE"), "plans/7.md",
+             "the plan still rides the state chain for the next stage")
+    log = runner.read_state("stage-log-plan", "")
+    check("the plan commit is skipped" in log,
+          "the skip is logged (%r)" % log)

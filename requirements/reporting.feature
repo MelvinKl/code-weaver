@@ -89,3 +89,11 @@ Feature: Reporting
     When the report stage assembles the stage outcomes
     Then the stage summary lists the extraction stage as skipped
     And the summary does not report the stage as "stage complete"
+
+  @report
+  Scenario: The AI-activity commit is skipped where the tree is clean
+    Given the report stage ran
+    And the working tree is clean
+    When the report stage commits the AI-activity section
+    Then the stage skips the empty commit instead of failing
+    And the report is complete

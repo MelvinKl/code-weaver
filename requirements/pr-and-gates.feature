@@ -78,3 +78,11 @@ Feature: Pull request and gate loop
     Given the PR is open and all gates are green
     Then the factory does not merge the PR itself
     And merging is manual unless auto-merge is explicitly opted in
+
+  @gates
+  Scenario: A gate fix with no working-tree changes commits nothing
+    Given the gate-fix ran
+    And the working tree is clean
+    When the stage commits the gate fix
+    Then the stage skips the empty commit instead of failing
+    And the stage completes
