@@ -5,11 +5,14 @@ name: test-pipeline
 # both run the suite. The pipeline is self-contained in the repo it runs in
 # (like the release workflow): an actions/checkout, the Gherkin parser the
 # suite's parser-dependent scenarios assert present, and `make test` — no
-# external ref pinning. The jobs run on the "Linux" runner tag, the runner
-# the suite expects for the repo's structural tests. The suite itself never
-# shells out to a real git or pi binary: every stage's git and pi calls go
-# through the in-process fakes, and the only real command is the suite's own
-# `make test` driver over the target's fake workspace.
+# external ref pinning. The suite runs on the GitHub-hosted default runner
+# ("ubuntu-latest") unless the TEST_PIPELINE_RUNNER repository variable is
+# set, in which case the jobs run on the runner tag that variable names —
+# e.g. the custom self-hosted runner ("Linux") this pipeline used to default
+# to. The suite itself never shells out to a real git or pi binary: every
+# stage's git and pi calls go through the in-process fakes, and the only
+# real command is the suite's own `make test` driver over the target's fake
+# workspace.
 
 on:
   push:
@@ -22,7 +25,12 @@ on:
 jobs:
   test:
     name: test suite
-    runs-on: Linux
+    # The runner is read from the TEST_PIPELINE_RUNNER repository variable
+    # (Settings → Secrets and variables → Actions → Variables). Where that
+    # variable does not exist or is unset, the GitHub-hosted default runner
+    # ("ubuntu-latest") is chosen. A repository variable that is set carries
+    # the runner tag to use — e.g. the custom self-hosted runner tag ("Linux").
+    runs-on: ${{ vars.TEST_PIPELINE_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout the repo
         uses: actions/checkout@v4

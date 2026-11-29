@@ -9,7 +9,7 @@ stays a human decision.
 ## The requirements oracle
 
 The factory's own requirements — the Gherkin scenarios it holds itself to —
-live in `requirements/`: **18 feature files** holding **206 scenarios**,
+live in `requirements/`: **18 feature files** holding **207 scenarios**,
 structured by topic (each feature file owns a topic, so a search for a topic
 targets that topic's files, not every Gherkin file). Every scenario is wired
 into the test suite under `tests/` and runs as an executable acceptance test

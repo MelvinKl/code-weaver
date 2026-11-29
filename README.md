@@ -154,7 +154,7 @@ a GitHub secret — never in the repo.
 ## The requirements oracle
 
 The factory's own requirements — the Gherkin scenarios it holds itself to —
-live in `requirements/`: **18 feature files** holding **206 scenarios**,
+live in `requirements/`: **18 feature files** holding **207 scenarios**,
 structured by topic (each feature file owns a topic). Every scenario is
 wired into the test suite under `tests/` and runs as an executable
 acceptance test via `make test`. The arc42 chapters under `docs/` describe
@@ -165,8 +165,10 @@ the same machinery.
 The `test-pipeline` workflow (`.github/workflows/test-pipeline.yml`) gates
 the `main` branch on the repo's test suite: it runs on every change pushed
 to `main` and on every pull request targeting `main` (opened, updated or
-reopened). Its jobs run on the `Linux` runner tag, and the job runs the
-suite with `make test`.
+reopened). Its jobs run on the GitHub-hosted default runner (`ubuntu-latest`)
+unless the `TEST_PIPELINE_RUNNER` repository variable is set, in which case
+they run on the runner tag that variable names (e.g. a custom self-hosted
+runner tag such as `Linux`) — the job runs the suite with `make test`.
 
 ## Releases
 

@@ -13,7 +13,13 @@ Feature: Test pipeline on main and PRs
     Then the test pipeline runs the test suite
 
   @issue-198 @test-pipeline
-  Scenario: The pipeline runs on the "Linux" runner tag
-    Given the test pipeline
+  Scenario: The pipeline runs on the GitHub-hosted runner by default
+    Given the test pipeline with the TEST_PIPELINE_RUNNER repository variable unset
     When the pipeline's runner configuration is read
-    Then the pipeline's jobs run on the runner tag "Linux"
+    Then the pipeline's jobs run on the GitHub-hosted runner tag "ubuntu-latest"
+
+  @issue-198 @test-pipeline
+  Scenario: The pipeline runs on a custom runner where the repository variable is set
+    Given the TEST_PIPELINE_RUNNER repository variable is set to a runner tag
+    When the pipeline's runner configuration is read
+    Then the pipeline's jobs run on the runner tag the variable names
