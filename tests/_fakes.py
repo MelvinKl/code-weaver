@@ -536,7 +536,9 @@ class FakeGh(object):
             per = int((query or {}).get("per_page", 100))
             out = [r for r in self.runs if r.get("head_sha") == head_sha] \
                 if head_sha else list(self.runs)
-            return 200, out[(page - 1) * per: page * per]
+            # the REST API answers with the same envelope shape the real call gets
+            return 200, {"total_count": len(out),
+                         "workflow_runs": out[(page - 1) * per: page * per]}
         raise ghx.GhFailure("the fake gh does not serve %s %s" % (method, p), 404)
 
     # the raw surface ghx's own helpers route through
@@ -625,8 +627,9 @@ class FakeGh(object):
         while True:
             _s, batch = self.api("GET", "/repos/%s/actions/runs" % self.repo,
                                  query={"head_sha": head_sha, "per_page": 100, "page": page})
-            items.extend(batch)
-            if len(batch) < 100:
+            runs = (batch or {}).get("workflow_runs") if isinstance(batch, dict) else (batch or [])
+            items.extend(runs)
+            if len(runs) < 100:
                 return items
             page += 1
 

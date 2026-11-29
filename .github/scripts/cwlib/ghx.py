@@ -190,9 +190,10 @@ def list_runs(head_sha):
     while True:
         _status, batch = get("/repos/%s/actions/runs" % repo(),
                              query={"head_sha": head_sha, "per_page": 100, "page": page})
-        batch = batch or []
-        items.extend(batch)
-        if len(batch) < 100:
+        # the REST API answers with an envelope ({total_count, workflow_runs})
+        runs = (batch or {}).get("workflow_runs") if isinstance(batch, dict) else (batch or [])
+        items.extend(runs)
+        if len(runs) < 100:
             return items
         page += 1
 
