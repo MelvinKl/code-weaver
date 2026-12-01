@@ -100,11 +100,10 @@ def test_the_final_status_report_is_the_pr():
     body = fakegh.pulls[0]["body"]
     check("**Result: success**" in body, "the PR description carries the run status")
     check("make the thing" in body, "the PR description carries the source issue")
-    check("- trigger: stage complete" in body
-          and "- pr-gates: stage complete" in body,
-          "the PR description carries every stage outcome")
-    check("step 1/2 of the plan done" in body,
-          "a stage that will re-run is reported per step")
+    check("## Run status" in body,
+          "the PR description carries a compact Run status footer")
+    check("- trigger: stage complete" not in body,
+          "the run's stage outcomes are carried out of the PR description")
     added = set()
     for c in fakegit.commits.values():
         added.update(c["files"].keys())
@@ -203,7 +202,7 @@ def test_the_pr_description_carries_the_same_usage_numbers():
             c.__exit__(None, None, None)
         runner.stop()
     comment = " ".join(fakegh.comments.get(7) or fakegh.comments.get("7") or [])
-    check("# code-weaver run" in comment and "## Stage outcomes" in comment,
+    check("# make the thing" in comment and "## Run status" in comment,
           "where the completion could not be applied, the comment carries the full final status itself")
 
 
@@ -337,8 +336,7 @@ def test_a_failed_run_is_reported_too():
         runner.stop()
     check_eq(rc, 0)
     body = fakegh.pulls[0]["body"]
-    check("extract: failed" in body
-          and "cap of 25" in body,
+    check("extract" in body and "cap of 25" in body,
           "the failure summary states which stage failed and why")
     check("**Result: failure**" in body, "a failed run is reported too")
     added = set()
@@ -420,9 +418,9 @@ def test_a_report_is_not_blocked_by_a_stage_that_never_ran():
             c.__exit__(None, None, None)
         runner.stop()
     body = fakegh.pulls[0]["body"]
-    check("- extract: failed" in body, "the stage summary lists the failed stage")
+    check("extract" in body, "the failure summary names the failed stage")
     check("- extract-check:" not in body and "- plan:" not in body,
-          "the stage summary lists only the stages that actually ran")
+          "the failure summary lists only the stages that actually ran")
     check("**Result: failure**" in body,
           "the run still concludes failure from the failed stage")
     fac = wf("factory")
@@ -512,9 +510,9 @@ def test_a_skipped_extraction_stage_is_reported_as_skipped():
         runner.stop()
     body = fakegh.pulls[0]["body"]
     check("- extract: skipped" in body,
-          "the stage summary lists the extraction stage as skipped")
+          "the footer lists the extraction stage as skipped")
     check("- extract: stage complete" not in body,
-          "the summary does not report the stage as 'stage complete'")
+          "the footer does not report the stage as 'stage complete'")
 
 
 def test_the_ai_activity_commit_is_skipped_where_the_tree_is_clean():

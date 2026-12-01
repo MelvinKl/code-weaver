@@ -30,14 +30,22 @@ Feature: Pull request and gate loop
     And where the job-env relay dropped the trigger's values, the body still names the issue from the trigger's state files
 
   @pr
-  Scenario: The PR title describes what the run did
+  Scenario: The PR title names the issue the run implements
     When the pr-open stage opens the pull request
-    Then the PR title states what the run actually changed, not only the issue's number and title
+    Then the PR title is the factory's own title for the run — `🏭 code-weaver: <issue title>` — naming the issue the run implements
+    And the title does not describe the run's outcome or the stage the run completed
 
   @pr
-  Scenario: The PR body describes what the run actually did
+  Scenario: The PR body is a structured document about the issue and the run
     When the pr job assembles the PR body — by pi, or by the template fallback
-    Then the body describes what the run actually did, not only what the issue asked for
+    Then the body opens with the issue title as its `# ` heading
+    And the body states that the PR implements the source issue's number and title
+    And the body summarises what the issue asked for, from the plan and the requirement delta
+    And the body lists the requirement scenarios the run changed
+    And the body states what the plan set out to build and how the review went
+    And the body states the target branch and that merging is a human decision
+    And the body carries no resolved-configuration dump — that lives in the workflow log
+    And the body carries the run's stage outcomes out of the body — the body describes the issue and the run's outcome, not the machinery that produced it
 
   @gates
   Scenario: All PR-triggered workflows must be green

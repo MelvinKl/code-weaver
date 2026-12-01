@@ -4,15 +4,15 @@
 AI-activity section.
 
 The final status report is the PR: the PR description carries the run
-status, the source issue and every stage outcome — a stage that will re-run
-is reported per step ("step <k>/<n> done" for each of its finished steps), a
-stage that is done is reported "stage complete", and a skipped stage is
-reported as skipped, not as complete. The final status report lists the run's
-total input/output tokens and total cost — the PR description and the issue
-comment list the same usage numbers, and the stage verifies the PR-body
-completion actually landed before claiming the final status is in the PR
-body. Where the completion could not be applied to the PR (as when the PR was
-already merged), the issue comment carries the full final status itself.
+status — a compact "Run status" footer with the result, any skipped stage and
+the run's total input/output tokens and total cost — appended to the rich body
+the pr-open stage wrote (a structured document: the issue title, what the issue
+asked for, the requirement delta, what the plan set out to build, how the
+review went, and the target branch and merging). The same usage numbers are
+listed in the issue comment, and the stage verifies the PR-body completion
+actually landed before claiming the final status is in the PR body. Where the
+completion could not be applied to the PR (as when the PR was already merged),
+the issue comment carries the full final status itself.
 
 A successful run closes the source issue with the completed state reason and
 the factory still does not merge the PR itself. A failed run leaves the source
@@ -33,6 +33,7 @@ ref that exists for the checkout, and the report job renders the run's
 no-PR verdict from the artifact channel and posts it on the source issue.
 """
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -124,6 +125,10 @@ except Exception:
                 raise
             except Exception:
                 raise
+        @staticmethod
+        def list_prs(head=None, state="all"):
+            return []
+
         @staticmethod
         def update_pr(number, body=None, title=None, state=None):
             import urllib.request, urllib.error, json
@@ -291,30 +296,130 @@ def decide_result(ran):
     return "success", ""
 
 
-def final_status_text(result, result_reason, usage_lines, outcomes_lines):
-    issue_number = _state.read("ISSUE_NUMBER", "")
-    issue_title = _state.read("ISSUE_TITLE", "")
-    lines = ["# code-weaver run — issue %s" % issue_number]
-    lines.append("")
+def _plan_summary():
+    """The plan's intent — the Summary section of the plan file, truncated."""
+    plan_file = _state.read("PLAN_FILE", "")
+    if plan_file and os.path.isfile(plan_file):
+        try:
+            text = open(plan_file, "r", encoding="utf-8").read()
+        except OSError:
+            return ""
+        m = re.search(r"## Summary\n\n(.*?)(?:\n## |\Z)", text, re.S)
+        if m:
+            return m.group(1).strip()[:600]
+    return ""
+
+
+def _delivery_lines():
+    """The run's full delivery picture — one line per distinct delivery
+    statement the stages recorded on the stage-summary channel (the same
+    line repeated by every stage collapses to one)."""
+    lines = []
+    seen = set()
+    for raw in (_state.read("STAGE_SUMMARY", "") or "").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("extension env:") or line.startswith("harness provider"):
+            if line not in seen:
+                seen.add(line)
+                lines.append("- " + line)
+    return lines
+
+
+def _footer(result, result_reason, skipped_lines, usage_lines, delivery_lines=None):
+    """The compact Run status footer appended to the PR body."""
+    lines = ["## Run status", ""]
     lines.append("**Result: %s**%s" % (result, (" — " + result_reason if result_reason else "")))
-    lines.append("")
-    lines.append("Source issue: %s" % (issue_title or issue_number))
-    lines.append("")
-    lines.append("## Stage outcomes")
-    lines.extend(outcomes_lines or ["- (no stages ran)"])
-    lines.append("")
-    lines.append("## Usage")
-    lines.extend(usage_lines)
-    # every stage records its extension-env delivery on the stage-summary
-    # channel: the final status report carries the full delivery picture
-    delivery = [l for l in _state.read("STAGE_SUMMARY", "").splitlines()
-                if l.startswith("extension env:")
-                or l.startswith("harness provider")]
-    if delivery:
+    if skipped_lines:
         lines.append("")
-        lines.append("## Delivery")
-        lines.extend(delivery)
+        lines.extend(skipped_lines)
+    if delivery_lines:
+        lines.append("")
+        lines.append("**Delivery**")
+        lines.extend(delivery_lines)
+    lines.append("")
+    lines.append(" · ".join(usage_lines))
     return "\n".join(lines)
+
+
+def _structured_body(result, result_reason, usage_lines):
+    """The full #139-style body composed from the run's state — the body the
+    comment carries where the PR body was never written."""
+    issue_number = _state.read("ISSUE_NUMBER", "")
+    issue_title = (_state.read("ISSUE_TITLE", "") or "").strip()
+    if not issue_title:
+        issue_title = "issue %s" % issue_number
+    plan_summary = _plan_summary()
+    summary = (_state.read("ISSUE_BODY", "") or "")[:600] or plan_summary or "(the issue body is empty)"
+    scenarios = [line.strip() for line in (_state.read("PLAN_SCENARIOS", "") or "").splitlines()
+                 if line.strip()]
+    verdict = (_state.read("REVIEW_VERDICT", "") or "").strip()
+    target = _state.read("PR_TARGET_BRANCH", "") or "main"
+    lines = []
+    lines.append("# %s" % issue_title)
+    lines.append("")
+    lines.append("Implements **issue #%s** — *%s*." % (issue_number, issue_title))
+    lines.append("")
+    lines.append("## What the issue asked for")
+    lines.append("")
+    lines.append(summary)
+    lines.append("")
+    lines.append("## What the requirement delta adds or adjusts")
+    lines.append("")
+    if scenarios:
+        for sc in scenarios:
+            lines.append("- %s" % sc)
+    else:
+        lines.append("- (no scenario changed by the run)")
+    lines.append("")
+    lines.append("## What the plan set out to build")
+    lines.append("")
+    lines.append(plan_summary or "(the plan's intent is not recorded)")
+    lines.append("")
+    lines.append("## How the review went")
+    lines.append("")
+    lines.append(verdict or "(no review verdict recorded)")
+    lines.append("")
+    lines.append("## Target branch and merging")
+    lines.append("")
+    lines.append("This pull request opens against **`%s`**." % target)
+    lines.append("")
+    lines.append("**Merging is a human decision.** The factory never merges: it opens the "
+                 "pull request, reports the run's outcome here, and leaves the merge to a human.")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def final_status_text(result, result_reason, usage_lines, skipped_lines):
+    """The full final status report: the structured body plus the Run status
+    footer. Used for the no-PR verdict and the issue comment where the PR body
+    could not be applied."""
+    return _structured_body(result, result_reason, usage_lines).rstrip() + "\n\n" + \
+        _footer(result, result_reason, skipped_lines, usage_lines, _delivery_lines()) + "\n"
+
+
+def _strip_footer(body):
+    """Remove a footer previously appended to the PR body so a re-run does not
+    stack them."""
+    marker = "\n## Run status"
+    idx = body.find(marker)
+    if idx == -1:
+        marker = "\n## Usage"
+        idx = body.find(marker)
+    return body[:idx].rstrip() if idx != -1 else body.rstrip()
+
+
+def _existing_pr_body(pr_number, branch):
+    """The body the pr-open stage wrote for the PR — preserved so the run-status
+    footer lands on top of it instead of replacing it."""
+    try:
+        for candidate in _ghx.list_prs(head=branch, state="open"):
+            if str(candidate.get("number")) == str(pr_number):
+                return candidate.get("body") or ""
+    except Exception:
+        return ""
+    return ""
 
 
 def body(resolved):
@@ -332,15 +437,17 @@ def body(resolved):
     # status report: the no-PR verdict is rendered from the artifact channel
     # and posted on the source issue
     pr_number = _state.read("PR_NUMBER", "")
+    branch = _state.read("AI_BRANCH", "ai/code-weaver/%s" % issue_number)
+    skipped_lines = [l for l in outcomes_lines if ": skipped" in l]
     try:
-        no_branch = not _ghx.branch_exists(_state.read("AI_BRANCH", "ai/code-weaver/%s" % issue_number))
+        no_branch = not _ghx.branch_exists(branch)
     except Exception as e:
         # a probe failure is not a branch verdict: treat the branch as existing
         # (the normal path below) and let the issue comment carry the final status
         _logx.log("warn: the AI branch probe failed (%s) — the run proceeds with the normal path" % e)
         no_branch = False
     if not pr_number and no_branch:
-        verdict = final_status_text(result, result_reason, usage_lines, outcomes_lines)
+        verdict = final_status_text(result, result_reason, usage_lines, skipped_lines)
         verdict += "\n\n> The run ended before its AI branch exists — there is " \
                    "no PR for this run."
         if issue_number:
@@ -354,7 +461,15 @@ def body(resolved):
                       "written to the job summary instead of the issue")
             _post_to_summary(verdict)
     else:
-        final_text = final_status_text(result, result_reason, usage_lines, outcomes_lines)
+        footer = _footer(result, result_reason, skipped_lines, usage_lines,
+                         _delivery_lines())
+        branch = _state.read("AI_BRANCH", "")
+        existing = _existing_pr_body(pr_number, branch) if pr_number else ""
+        if existing:
+            final_text = _strip_footer(existing) + "\n\n" + footer + "\n"
+        else:
+            final_text = _structured_body(result, result_reason, usage_lines).rstrip() + \
+                "\n\n" + footer + "\n"
         landed = False
         if pr_number:
             try:

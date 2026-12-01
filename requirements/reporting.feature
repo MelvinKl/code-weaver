@@ -4,9 +4,10 @@ Feature: Reporting
   Scenario: The final status report is the PR
     Given the pipeline reached the report stage
     When the report stage runs
-    Then the PR description carries the run status, the source issue and every stage outcome
-    And a stage that will re-run is reported per step — "step <k>/<n> done" for each of its finished steps
-    And a stage that is done is reported "stage complete"
+    Then the PR description carries the run status — a compact "Run status" footer with the result — appended to the rich body the pr-open stage wrote
+    And the footer lists the run's total input tokens, output tokens and total cost
+    And the source issue and the run's plan intent and review verdict are already in the preserved body
+    And a stage that was skipped is reported as skipped, not as complete
     And no separate report file is written into the repo
 
   @report

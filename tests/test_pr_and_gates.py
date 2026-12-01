@@ -702,12 +702,13 @@ def test_nothing_to_merge_leaves_the_branch_as_it_stands():
           "no spurious merge commit")
 
 
-def test_the_pr_title_describes_what_the_run_did():
-    """pr-and-gates.feature::The PR title describes what the run did
+def test_the_pr_title_names_the_issue_the_run_implements():
+    """pr-and-gates.feature::The PR title names the issue the run implements
 
     Given the pr-open stage opens (or updates) the pull request
     When it applies the generated title
-    Then the PR title states what the run actually changed, not only the issue's number and title"""
+    Then the PR title is the factory's own title for the run — `🏭 code-weaver: <issue title>` — naming the issue the run implements
+    And the title does not describe the run's outcome or the stage the run completed"""
     # (a) the pi path, on create: the title rides the pi reply's first line
     gh = FakeGh(issues={"7": {"number": 7, "title": "make the thing",
                               "body": "make the thing work twice", "labels": []}})
@@ -715,11 +716,9 @@ def test_the_pr_title_describes_what_the_run_did():
     stage13 = stage_module("stage13_pr_open")
     fakepi = FakePi(runner.tmp)
     fakepi.spec(runner,
-                reply="Rewrite the pr-open title/body generation\n"
-                      "## What the run did\n"
-                      "The run rewrote the PR title and body generation.\n\n"
-                      "### What the issue asked for\n"
-                      "The issue asked to make the thing work.",
+                reply="🏭 code-weaver: make the thing\n"
+                      "# make the thing\n\n"
+                      "Implements **issue #7** — *make the thing*.",
                 usage={"input_tokens": 1, "output_tokens": 1})
     ctxs = [install_fake_gh(gh), install_fake_git(fakegit)]
     for c in ctxs:
@@ -733,12 +732,9 @@ def test_the_pr_title_describes_what_the_run_did():
         runner.stop()
     check_eq(rc, 0)
     pr = gh.pulls[0]
-    check_eq(pr["title"], "Rewrite the pr-open title/body generation",
-             "the pi path carries the title the run generated")
-    check("code-weaver: issue 7" not in pr["title"],
-          "the title is not only the issue's number and title (%r)" % pr["title"])
-    check("Rewrite the pr-open title/body generation" in pr["title"],
-          "the title states what the run actually changed")
+    check_eq(pr["title"], "🏭 code-weaver: make the thing",
+             "the pi path carries the factory's own title for the run")
+    check("outcome" not in pr["title"], "the title does not describe the run's outcome")
     # (b) the pi path, on update of an existing open PR: the title is applied too
     gh = FakeGh(
         issues={"7": {"number": 7, "title": "make the thing", "body": "b", "labels": []}},
@@ -751,9 +747,9 @@ def test_the_pr_title_describes_what_the_run_did():
     stage13 = stage_module("stage13_pr_open")
     fakepi = FakePi(runner.tmp)
     fakepi.spec(runner,
-                reply="Rewrite the pr-open title/body generation\n"
-                      "## What the run did\n"
-                      "The run rewrote the PR title and body generation.",
+                reply="🏭 code-weaver: make the thing\n"
+                      "# make the thing\n\n"
+                      "Implements **issue #7** — *make the thing*.",
                 usage={"input_tokens": 1, "output_tokens": 1})
     ctxs = [install_fake_gh(gh), install_fake_git(fakegit)]
     for c in ctxs:
@@ -767,23 +763,19 @@ def test_the_pr_title_describes_what_the_run_did():
         runner.stop()
     check_eq(rc, 0)
     pr = gh.pulls[0]
-    check_eq(pr["title"], "Rewrite the pr-open title/body generation",
+    check_eq(pr["title"], "🏭 code-weaver: make the thing",
              "the pi path applies the title on update of the existing open PR")
-    check("code-weaver: issue 7" not in pr["title"],
-          "the updated title is not only the issue's number and title (%r)" % pr["title"])
-    # (c) the template fallback, on create: the title derives from what the run did
-    plan_text = ("# 7 — make the thing\n\n## Summary\n\n"
-                 "Rewrite the pr-open title/body generation\n\n"
-                 "## Steps\n\n- [x] s\n")
+    # (c) the template fallback, on create: the title is the factory's own title
     runner, fakegit, gh = _runner(prestate={
         "PLAN_FILE": os.path.join("plans", "7.md"),
-        "PLAN_SCENARIOS": "pr-and-gates.feature::The PR title describes what the run did\n"
-                          "pr-and-gates.feature::The PR body describes what the run actually did",
+        "PLAN_SCENARIOS": "pr-and-gates.feature::The PR title names the issue the run implements",
         "STAGE_SUMMARY": "extract: complete\nplan: complete",
         "REVIEW_VERDICT": "pass",
     }, files={
         "README.md": "# target\n",
-        "plans/7.md": plan_text,
+        "plans/7.md": ("# 7 — make the thing\n\n## Summary\n\n"
+                      "Rewrite the pr-open title/body generation\n\n"
+                      "## Steps\n\n- [x] s\n"),
     })
     stage13 = stage_module("stage13_pr_open")
     fakepi = FakePi(runner.tmp)
@@ -801,32 +793,46 @@ def test_the_pr_title_describes_what_the_run_did():
         runner.stop()
     check_eq(rc, 0)
     pr = gh.pulls[0]
-    check("Rewrite the pr-open title/body generation" in pr["title"],
-          "the template title states what the run actually changed (%r)" % pr["title"])
-    check("code-weaver: issue 7" not in pr["title"],
-          "the template title is not only the issue's number and title (%r)" % pr["title"])
-    check("2 scenarios changed" in pr["title"],
-          "the template title counts the scenarios the run changed (%r)" % pr["title"])
+    check_eq(pr["title"], "🏭 code-weaver: make the thing",
+             "the template fallback title is the factory's own title (%r)" % pr["title"])
+    check("make the thing" in pr["title"],
+          "the template fallback title names the issue the run implements (%r)" % pr["title"])
 
 
-def test_the_pr_body_describes_what_the_run_actually_did():
-    """pr-and-gates.feature::The PR body describes what the run actually did
+def test_the_pr_body_is_a_structured_document_about_the_issue_and_the_run():
+    """pr-and-gates.feature::The PR body is a structured document about the issue and the run
 
     Given the pr job assembles the PR body — by pi, or by the template fallback
     When the body is assembled
-    Then the body describes what the run actually did, not only what the issue asked for"""
-    # (a) the pi path: the body opens with what the run actually did
+    Then the body opens with the issue title as its heading
+    And the body states that the PR implements the source issue's number and title
+    And the body summarises what the issue asked for, from the plan and the requirement delta
+    And the body lists the requirement scenarios the run changed
+    And the body states what the plan set out to build and how the review went
+    And the body states the target branch and that merging is a human decision
+    And the body carries no resolved-configuration dump — that lives in the workflow log
+    And the body carries the run's stage outcomes out of the body"""
+    # (a) the pi path: the body is the structured document the pi wrote
     gh = FakeGh(issues={"7": {"number": 7, "title": "make the thing",
                               "body": "make the thing work twice", "labels": []}})
     runner, fakegit, gh = _runner(gh=gh)
     stage13 = stage_module("stage13_pr_open")
     fakepi = FakePi(runner.tmp)
     fakepi.spec(runner,
-                reply="Rewrite the pr-open title/body generation\n"
-                      "## What the run did\n"
-                      "The run rewrote the PR title and body generation.\n\n"
-                      "### What the issue asked for\n"
-                      "The issue asked to make the thing work twice.",
+                reply="🏭 code-weaver: make the thing\n"
+                      "# make the thing\n\n"
+                      "Implements **issue #7** — *make the thing*.\n\n"
+                      "## What the issue asked for\n\n"
+                      "The issue asked to make the thing work twice.\n\n"
+                      "## What the requirement delta adds or adjusts\n\n"
+                      "- thing.feature::the thing works (Adjusted)\n\n"
+                      "## What the plan set out to build\n\n"
+                      "The plan set out to make the thing work twice.\n\n"
+                      "## How the review went\n\n"
+                      "The review found the thing fulfilled.\n\n"
+                      "## Target branch and merging\n\n"
+                      "This pull request opens against **`main`**.\n\n"
+                      "**Merging is a human decision.** The factory never merges.",
                 usage={"input_tokens": 1, "output_tokens": 1})
     ctxs = [install_fake_gh(gh), install_fake_git(fakegit)]
     for c in ctxs:
@@ -840,39 +846,55 @@ def test_the_pr_body_describes_what_the_run_actually_did():
         runner.stop()
     check_eq(rc, 0)
     body = gh.pulls[0]["body"]
-    check(body.lstrip().startswith("## What the run did"),
-          "the pi-generated body opens with what the run actually did (%r)" % body[:200])
-    check("What the run did" in body and "rewrote the PR title" in body,
-          "the pi-generated body describes what the run actually did")
-    check("make the thing" in body,
-          "the body still states the issue (the issue-ask section is kept)")
-    # (b) the template fallback: the body opens with the what-the-run-did section
+    check(body.lstrip().startswith("# make the thing"),
+          "the pi-generated body opens with the issue title as its heading")
+    check("Implements **issue #7**" in body and "make the thing" in body,
+          "the body states that the PR implements the source issue's number and title")
+    check("What the issue asked for" in body,
+          "the body summarises what the issue asked for")
+    check("thing.feature::the thing works" in body,
+          "the body lists the requirement scenarios the run changed")
+    check("What the plan set out to build" in body and "How the review went" in body,
+          "the body states what the plan set out to build and how the review went")
+    check("Target branch and merging" in body and "human decision" in body,
+          "the body states the target branch and that merging is a human decision")
+    check("max-loops" not in body and "CONFIG_" not in body,
+          "the body carries no resolved-configuration dump")
+    check("stage complete" not in body,
+          "the body carries the run's stage outcomes out of the body")
+    # (b) the template fallback: the body opens with the structured document
     runner = FakeRunner(prestate={
         "ISSUE_NUMBER": "7", "ISSUE_TITLE": "make the thing",
         "ISSUE_BODY": "make the thing work twice", "AI_BRANCH": "ai/code-weaver/7",
-        "PLAN_SCENARIOS": "pr-and-gates.feature::The PR title describes what the run did",
+        "PLAN_FILE": os.path.join("plans", "7.md"),
+        "PLAN_SCENARIOS": "pr-and-gates.feature::The PR body is a structured document about the issue and the run",
         "STAGE_SUMMARY": "extract: complete\nplan: complete",
-        "REVIEW_VERDICT": "pass",
+        "REVIEW_VERDICT": "pass — 3 scenarios fulfilled",
         "LLM_MODEL": "Qwen3.8",
     }, files={
-        "plans/7.md": "# 7 — make the thing\n\n## Summary\n\n"
+        "plans/7.md": ("# 7 — make the thing\n\n## Summary\n\n"
                       "Rewrite the pr-open title/body generation\n\n"
-                      "## Steps\n\n- [x] s\n",
+                      "## Steps\n\n- [x] s\n"),
     }, secrets={"GH_TOKEN": "tok"})
     runner.start()
     runner.write_state("PLAN_FILE", os.path.join(runner.workspace, "plans", "7.md"))
     body = stage13.template_body({"target-branch": "main"})
     runner.stop()
-    check("### What the run did" in body,
-          "the fallback body opens with a what-the-run-did section")
-    what_did = body.split("### What the run did", 1)[1].split("### What the issue asked for", 1)[0]
-    check("Rewrite the pr-open title/body generation" in what_did,
-          "the what-the-run-did section carries the plan's intent")
-    check("extract: complete" in what_did,
-          "the what-the-run-did section carries the stage outcomes")
-    check("pass" in what_did,
-          "the what-the-run-did section carries the review verdict")
-    check("What the issue asked for" in body,
-          "the body still states what the issue asked for")
-    check("7" in body and "make the thing" in body,
-          "the body still states the issue number and title")
+    check(body.lstrip().startswith("# make the thing"),
+          "the fallback body opens with the issue title as its heading")
+    check("Implements **issue #7** — *make the thing*" in body,
+          "the fallback body states that the PR implements the source issue's number and title")
+    check("## What the issue asked for" in body and "work twice" in body,
+          "the fallback body summarises what the issue asked for")
+    check("PR body is a structured document" in body,
+          "the fallback body lists the requirement scenarios the run changed")
+    check("Rewrite the pr-open title/body generation" in body,
+          "the fallback body states what the plan set out to build")
+    check("3 scenarios fulfilled" in body,
+          "the fallback body states how the review went")
+    check("## Target branch and merging" in body and "`main`" in body and "human decision" in body,
+          "the fallback body states the target branch and that merging is a human decision")
+    check("max-loops" not in body and "CONFIG_" not in body,
+          "the fallback body carries no resolved-configuration dump")
+    check("stage complete" not in body and "extract: complete" not in body,
+          "the fallback body carries the run's stage outcomes out of the body")
