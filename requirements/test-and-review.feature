@@ -22,7 +22,7 @@ Feature: Test and review loop
   @review
   Scenario: A failed scenario is fixed and re-reviewed
     Given the review reported an unfulfilled scenario
-    When the fix loop commits a fix and re-runs test-and-review
+    When the fix loop commits a fix and re-runs the suite and the review
     Then the loop repeats until zero problems remain
 
   @review

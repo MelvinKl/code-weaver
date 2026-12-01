@@ -49,7 +49,7 @@ Feature: The setup-pi stage installs and configures pi for the run
   @setup
   Scenario: pi reads the project files as context
     Given pi is configured
-    When a stage invokes pi with @file arguments for the arc42 markdown files, the README and the baseline diff
+    When a stage invokes pi with @file arguments for the README and the baseline diff
     Then pi reads the named files as context before answering
 
   @setup

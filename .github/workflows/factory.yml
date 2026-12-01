@@ -1301,6 +1301,9 @@ jobs:
         with:
           ref: ${{ steps.relay.outputs.ai-branch }}
           token: ${{ secrets.GH_TOKEN }}
+          # Full history: the pr-open stage updates the AI branch with the
+          # configured target branch before opening the PR, which a shallow checkout cannot do.
+          fetch-depth: 0
       - name: Run the pr-open stage
         shell: bash
         run: |

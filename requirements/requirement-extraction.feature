@@ -9,7 +9,7 @@ Feature: Requirement extraction
   @baseline
   Scenario: The baseline captures the issue's change set
     Given the issue describes a change already visible in the working tree
-    When the baseline stage runs
+    When the trigger stage runs
     Then the baseline is the git diff of the issue's changed files
     And a baseline git ref is recorded for the later guard-rail checks
 

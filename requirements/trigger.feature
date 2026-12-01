@@ -33,7 +33,7 @@ Feature: Factory trigger
   Scenario: A broken runner pre-requisite fails the trigger stage with a precise diagnosis
     Given the factory's runner environment is <state>
     When the factory's trigger stage starts
-    Then the stage fails before any checkout or issue work
+    Then the stage fails before any issue work
     And the failure message names <diagnosis>
     Examples:
       | state                                       | diagnosis                                        |

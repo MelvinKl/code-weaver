@@ -1,8 +1,5 @@
 @update
 Feature: The update stage
-  As the factory
-  I want an optional stage after the requirement-extraction stage that updates all requirements to the newest version
-  so that the requirements track the newest version unless a Gherkin requirement prohibits it
 
   @update
   Scenario: The update stage runs between the requirement-extraction and the planning stages

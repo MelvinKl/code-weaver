@@ -18,7 +18,7 @@ Feature: Labeled-only factory trigger
   @issue-20 @trigger
   Scenario: Adding a label that is not the trigger label leaves the factory idle
     Given the consumer workflow's issues trigger lists only the "labeled" event type
-    And the factory is configured with the default label "code-weaver"
+    And the factory is configured with the trigger label "code-weaver"
     When a label other than "code-weaver" is added to an issue
     Then the code-weaver workflow fires for that event
     And the trigger stage finds that the added label is not the trigger label "code-weaver" and stays idle

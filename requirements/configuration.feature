@@ -57,7 +57,7 @@ Feature: Configuration surface
     Given the default is max-loops 25
     When a target sets max-loops to 0
     Then the guard repair, review-fix and gate-fix loops run without a loop-count limit
-    And the resolved configuration records the removed caps
+    And the resolved configuration records the cap as removed (the 0 cap)
 
   @config
   Scenario: The pi call time cap is a configurable workflow input
@@ -65,22 +65,22 @@ Feature: Configuration surface
     And its default is "21600"
     When a target sets pi-timeout to another number of seconds
     Then every pi invocation in the pipeline runs under the target's value
-    And a consumer that leaves the input undeclared keeps the current 360 minute cap
+    And a consumer that leaves the input undeclared keeps the default 21600-second (360-minute) cap
 
   @config
   Scenario: The job's timeout backstop is a target-side input
     Given the factory's reusable workflow declares the job-timeout input as a string
     And its default is "480" minutes
     When a target sets the job-timeout input to another number of minutes
-    Then the five stage jobs that make pi calls run under the target's value as their job-level timeout-minutes
-    And the trigger and setup-pi jobs are unaffected by the input
+    Then the extract, update, plan, implement and test-and-review jobs — the stage jobs the factory declares under the input — run under the target's value as their job-level timeout-minutes
+    And the trigger, setup-pi, extract-check, update-check, plan-check, dependency-upgrade, implement-check, pr-open, pr-gates and report jobs are unaffected by the input — they keep the 480-minute backstop
     And a consumer that leaves the input undeclared keeps the 480-minute backstop
 
   @config
   Scenario: The fastmode threshold is a configurable workflow input
     Given the default fastmode threshold is 5 steps
     When a target sets the fastmode threshold to another number of steps
-    Then the implement stage compares the plan's open step count against the target's value
+    Then a plan with fewer open steps than the target's value is implemented in a single iteration
     And a consumer that leaves the input undeclared keeps the default of 5
 
   @config @safety
@@ -94,7 +94,7 @@ Feature: Configuration surface
       | violation |
       | a job timeout that is not a number of minutes |
       | a pi-timeout that is not a number of seconds |
-      | a pi-timeout and job-timeout pair with no headroom between them — the job timeout does not exceed the resolved pi call cap (the declared pi-timeout value, or the 21600 default where undeclared) by at least the headroom the stage's non-call work needs (the declared job-timeout value, or the "480" default where undeclared) |
+      | a pi-timeout and job-timeout pair with no headroom between them — the job timeout does not exceed the resolved pi call cap (the declared pi-timeout value, or the 21600 default where undeclared) by at least the 30-minute headroom the stage's non-call work needs |
 
   @config
   Scenario: The resolved settings ride the resolved-configuration record

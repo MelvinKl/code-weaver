@@ -552,6 +552,156 @@ def test_a_gate_fix_with_no_working_tree_changes_commits_nothing():
           "the skip is logged (%r)" % log)
 
 
+def test_the_branch_is_updated_with_the_target_branch_before_the_pr_is_opened():
+    """Issue 203 — the AI branch is updated with the target branch before the PR is opened
+
+    Given the target branch has advanced past the AI branch's base
+    When the pr-open stage runs
+    Then the AI branch carries the target branch's changes before the PR is created
+    And the AI branch is pushed so the PR carries the updated head
+    And the PR head/base and the identity state files are recorded as today"""
+    gh = FakeGh(issues={"7": {"number": 7, "title": "make the thing",
+                              "body": "make the thing work twice", "labels": []}})
+    runner, fakegit, gh = _runner(gh=gh,
+                                  prestate={"CW_TARGET_BRANCH": "develop"})
+    target_files = {"README.md": "# target — updated\n",
+                    "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n"}
+    fakegit.add_remote_branch("develop", target_files)
+    stage13 = stage_module("stage13_pr_open")
+    fakepi = FakePi(runner.tmp)
+    fakepi.spec(runner, reply="The PR for issue 7: make the thing.",
+                usage={"input_tokens": 4, "output_tokens": 4})
+    ctxs = [install_fake_gh(gh), install_fake_git(fakegit),
+            envpatch({"CW_TARGET_BRANCH": "develop"})]
+    for c in ctxs:
+        c.__enter__()
+    try:
+        with chdir(runner.workspace):
+            rc = stage13.main()
+    finally:
+        for c in reversed(ctxs):
+            c.__exit__(None, None, None)
+        runner.stop()
+    check_eq(rc, 0)
+    check(("origin", "develop") in fakegit.fetched,
+          "the target branch is fetched (%r)" % (fakegit.fetched,))
+    check("origin/ai/code-weaver/7" in fakegit.remotes,
+          "the AI branch is pushed after the update")
+    check("# target — updated" in runner.read_file("README.md"),
+          "the workspace carries the target branch's changes")
+    msgs = [c["message"] for c in fakegit.commits.values()]
+    check(not any("merge target branch" in m for m in msgs),
+          "a fast-forward lands no merge commit")
+    check_eq(len(gh.pulls), 1, "the PR is opened against the updated head")
+    pr = gh.pulls[0]
+    check_eq(pr["head"]["ref"], "ai/code-weaver/7", "the PR's head is the AI branch")
+    check_eq(pr["base"]["ref"], "develop", "the PR is opened against the configured target branch")
+    check_eq(runner.read_state("PR_TARGET_BRANCH"), "develop")
+    check(runner.read_state("PR_HEAD_SHA"), "the PR head sha is recorded")
+
+
+def test_conflicts_are_resolved_before_the_pr_is_opened():
+    """Issue 203 — merge conflicts are resolved (by pi) before the PR is opened
+
+    Given both sides changed the same file (a conflicting merge)
+    When the pr-open stage runs
+    Then the conflicted files are collected and pi resolves them as @-files
+    And the resolved merge lands as a commit, the AI branch is pushed,
+    And only then the PR is opened"""
+    gh = FakeGh(issues={"7": {"number": 7, "title": "make the thing",
+                              "body": "make the thing work twice", "labels": []}})
+    runner, fakegit, gh = _runner(gh=gh,
+                                  prestate={"CW_TARGET_BRANCH": "develop"})
+    base_sha = fakegit.head
+    # the AI branch changed the README since the baseline
+    with open(os.path.join(runner.workspace, "README.md"), "w", encoding="utf-8") as f:
+        f.write("# target — ai changed\n")
+    fakegit.run(["git", "add", "-A"])
+    fakegit.run(["git", "commit", "-m", "ai change"])
+    # the target branch advanced past the same base, changing the same file
+    fakegit.add_remote_branch("develop",
+                              {"README.md": "# target — target changed\n",
+                               "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n"},
+                              parent=base_sha)
+    stage13 = stage_module("stage13_pr_open")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "resolved",
+         "write": {"README.md": "# target — resolved\n"},
+         "usage": {"input_tokens": 3, "output_tokens": 1}},
+        {"exit": 0, "reply": "The PR for issue 7.",
+         "usage": {"input_tokens": 1, "output_tokens": 1}},
+    ])
+    os.environ["CW_PI_CAPTURE_DIR"] = runner.tmp
+    ctxs = [install_fake_gh(gh), install_fake_git(fakegit),
+            envpatch({"CW_TARGET_BRANCH": "develop"})]
+    for c in ctxs:
+        c.__enter__()
+    try:
+        with chdir(runner.workspace):
+            rc = stage13.main()
+    finally:
+        for c in reversed(ctxs):
+            c.__exit__(None, None, None)
+        os.environ.pop("CW_PI_CAPTURE_DIR", None)
+        runner.stop()
+    check_eq(rc, 0)
+    import json
+    captures = [json.loads(l) for l in
+                open(os.path.join(runner.tmp, "cwpi-captures.jsonl"), "r", encoding="utf-8")]
+    resolution = [c for c in captures if c.get("call") == 1]
+    check(resolution and "README.md" in resolution[0]["files"],
+          "pi is called with the conflicted file as an @-file (%r)" % (captures,))
+    msgs = [c["message"] for c in fakegit.commits.values()]
+    check(any("merge target branch" in m for m in msgs),
+          "the resolved merge lands as a commit")
+    check("origin/ai/code-weaver/7" in fakegit.remotes,
+          "the AI branch is pushed after the resolution")
+    check(runner.read_file("README.md") == "# target — resolved\n",
+          "the workspace carries the pi-resolved content")
+    check_eq(len(gh.pulls), 1, "the PR is opened only after the merge landed")
+    pr = gh.pulls[0]
+    check_eq(pr["head"]["ref"], "ai/code-weaver/7")
+    check_eq(pr["base"]["ref"], "develop")
+
+
+def test_nothing_to_merge_leaves_the_branch_as_it_stands():
+    """Issue 203 — a nothing-to-merge update lands no commit, no push, and the PR is still opened
+
+    Given the target branch tip equals the AI branch tip (identical trees)
+    When the pr-open stage runs
+    Then no merge commit lands, nothing is pushed, and the PR is opened against the AI branch as it stands"""
+    gh = FakeGh(issues={"7": {"number": 7, "title": "make the thing",
+                              "body": "make the thing work twice", "labels": []}})
+    runner, fakegit, gh = _runner(gh=gh,
+                                  prestate={"CW_TARGET_BRANCH": "develop"})
+    same_files = {"README.md": "# target\n",
+                  "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n"}
+    fakegit.add_remote_branch("develop", same_files)
+    stage13 = stage_module("stage13_pr_open")
+    fakepi = FakePi(runner.tmp)
+    fakepi.spec(runner, reply="The PR for issue 7.",
+                usage={"input_tokens": 1, "output_tokens": 1})
+    ctxs = [install_fake_gh(gh), install_fake_git(fakegit),
+            envpatch({"CW_TARGET_BRANCH": "develop"})]
+    for c in ctxs:
+        c.__enter__()
+    try:
+        with chdir(runner.workspace):
+            rc = stage13.main()
+    finally:
+        for c in reversed(ctxs):
+            c.__exit__(None, None, None)
+        runner.stop()
+    check_eq(rc, 0)
+    check_eq(len(gh.pulls), 1, "the PR is still opened")
+    check("origin/ai/code-weaver/7" not in fakegit.remotes,
+          "nothing is pushed")
+    msgs = [c["message"] for c in fakegit.commits.values()]
+    check(not any("merge target branch" in m for m in msgs),
+          "no spurious merge commit")
+
+
 def test_the_pr_title_describes_what_the_run_did():
     """pr-and-gates.feature::The PR title describes what the run did
 

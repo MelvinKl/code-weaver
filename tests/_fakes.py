@@ -19,8 +19,9 @@ class FakeGit(object):
     """An in-memory stand-in for the repository the stage scripts' git calls
     address: a working tree, a commit log, and named refs. Supports the
     command surface the factory uses: rev-parse, status --porcelain, diff
-    (name-only/stat/unified), add -A, commit, push, checkout <ref> -- <path>,
-    config --get, log, tag, ls-remote, branch."""
+    (name-only/stat/unified, --diff-filter=U), add -A, commit, push, fetch,
+    merge (fast-forward / in-memory merge / conflict entry), checkout <ref>
+    -- <path>, config --get, log, tag, ls-remote, ls-files -u, branch."""
 
     def __init__(self, workspace, initial_files=None, author=("Runner", "runner@target")):
         self.stale_lock_once = False
@@ -39,6 +40,9 @@ class FakeGit(object):
         self.current_branch = "main"
         self.branches = {"main": None}
         self.remotes = {}
+        self.remote_refs = {}   # "origin/<name>" -> {"sha": ..., "parent": ...}
+        self.fetched = []        # [(remote, ref), ...]
+        self.conflicted = set()  # paths in the unmerged state after a conflicted merge
         self.config = {}
         self.calls = []
         if initial_files:
@@ -62,10 +66,15 @@ class FakeGit(object):
                 return True
         return False
 
-    def _commit(self, message, files, author=None):
+    def _make_commit(self, message, files, author=None, parent=None):
         sha = "sha-%04d" % (len(self.commits) + 1)
         self.commits[sha] = {"message": message, "files": dict(files),
-                              "author": author or ("%s <%s>" % self.author)}
+                             "author": author or ("%s <%s>" % self.author),
+                             "parent": parent}
+        return sha
+
+    def _commit(self, message, files, author=None, parent=None):
+        sha = self._make_commit(message, files, author=author, parent=parent)
         self.head = sha
         # the current branch advances with its commits
         self.branches[self.current_branch] = sha
@@ -74,6 +83,8 @@ class FakeGit(object):
     def _resolve(self, ref):
         if ref in self.commits:
             return ref
+        if ref in self.remote_refs:
+            return self.remote_refs[ref]["sha"]
         if ref in self.branches and self.branches[ref]:
             return self.branches[ref]
         for cand in ("refs/heads/" + ref, "heads/" + ref):
@@ -86,6 +97,118 @@ class FakeGit(object):
         if sha is None:
             return {}
         return self.commits[sha]["files"]
+
+    def add_remote_branch(self, name, files, message="target branch update",
+                          parent=None):
+        """Seed an in-memory remote ref (e.g. the target branch) the fake
+        fetch records and the fake merge merges into the current branch.
+        `files` is the target branch tip's tree; the commit rides the fake's
+        own commit log with `parent` defaulting to the current head (the
+        merge base — the two sides fork from the same tip)."""
+        parent = parent if parent is not None else self.head
+        sha = self._make_commit(message, dict(files), parent=parent)
+        self.remote_refs["origin/%s" % name] = {"sha": sha, "parent": parent}
+        return sha
+
+    def _merge_base(self, a, b):
+        if not a or not b:
+            return None
+        seen = set()
+        cur = a
+        while cur and cur not in seen:
+            seen.add(cur)
+            cur = self.commits[cur].get("parent")
+        cur = b
+        while cur:
+            if cur in seen:
+                return cur
+            cur = self.commits[cur].get("parent")
+        return None
+
+    def _write_tree(self, tree, old=None):
+        # write the merged tree back into the workspace (overwriting), and
+        # drop workspace files the merged tree does not carry
+        old = dict(old) if old is not None else (self.tree(self.head) if self.head else {})
+        for path in sorted(set(tree) | set(old)):
+            if path in tree:
+                p = os.path.join(self.workspace, path)
+                if os.path.dirname(p):
+                    os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w", encoding="utf-8") as f:
+                    f.write(tree[path])
+
+    def _merge(self, a):
+        # `git merge --no-edit origin/<target>`
+        ref = [x for x in a[1:] if not x.startswith("-")]
+        ref = ref[-1] if ref else ""
+        target_sha = self._resolve(ref)
+        if target_sha is None:
+            raise _FakeGitFailure(a, 1,
+                                  "fatal: '%s' does not point to a real commit" % ref)
+        if target_sha == self.head:
+            return "Already up to date.\n"
+        target_tree = self.commits[target_sha]["files"]
+        base = self._merge_base(self.head, target_sha)
+        base_tree = self.tree(base) if base else {}
+        ai_tree = self.tree(self.head)
+        ai_changed = {p for p in set(ai_tree) | set(base_tree)
+                      if ai_tree.get(p) != base_tree.get(p)}
+        tgt_changed = {p for p in set(target_tree) | set(base_tree)
+                       if target_tree.get(p) != base_tree.get(p)}
+        if base == target_sha:
+            # the target is already an ancestor of the AI branch — nothing
+            # to take
+            return "Already up to date.\n"
+        if ai_tree == target_tree:
+            # identical trees on both sides — nothing to merge
+            return "Already up to date.\n"
+        conflicts = set()
+        for p in ai_changed & tgt_changed:
+            if ai_tree.get(p) != target_tree.get(p):
+                conflicts.add(p)
+        if conflicts:
+            # the conflicting files enter the unmerged state; pi re-resolves
+            self.conflicted = set(conflicts)
+            for p in sorted(conflicts):
+                p_full = os.path.join(self.workspace, p)
+                if os.path.dirname(p_full):
+                    os.makedirs(os.path.dirname(p_full), exist_ok=True)
+                ai_content = ai_tree.get(p, "")
+                tgt_content = target_tree.get(p, "")
+                with open(p_full, "w", encoding="utf-8") as f:
+                    f.write("<<<<<<< HEAD\n%s\n=======\n%s\n>>>>>>> %s\n"
+                            % (ai_content, tgt_content, ref))
+            raise _FakeGitFailure(
+                a, 1,
+                "Automatic merge failed; fix conflicts and then commit the result.")
+        merged_tree = dict(base_tree)
+        for p in ai_changed:
+            if ai_tree.get(p) is None:
+                merged_tree.pop(p, None)
+            else:
+                merged_tree[p] = ai_tree.get(p)
+        for p in tgt_changed:
+            if target_tree.get(p) is None:
+                merged_tree.pop(p, None)
+            else:
+                merged_tree[p] = target_tree.get(p)
+        merged_tree = {p: c for p, c in merged_tree.items()
+                       if c is not None}
+        if base == self.head:
+            # fast-forward: the AI branch is an ancestor of the target
+            self.head = target_sha
+            self.branches[self.current_branch] = target_sha
+            self.conflicted = set()
+            self._write_tree(merged_tree, old=ai_tree)
+            return "Fast-forward\n"
+        sha = self._make_commit(
+            "Merge branch '%s' into %s" % (ref, self.current_branch),
+            files=dict(merged_tree), parent=self.head)
+        self.head = sha
+        self.branches[self.current_branch] = sha
+        self.conflicted = set()
+        self._write_tree(merged_tree, old=ai_tree)
+        return "Merge branch '%s' into %s\n" % (ref, self.current_branch)
 
     def run(self, argv):
         self.calls.append(list(argv))
@@ -107,6 +230,9 @@ class FakeGit(object):
                 raise _FakeGitFailure(["diff"] + a[1:], 128, msg)
             return self._diff(a[1:])
         if a and a[0] == "add":
+            # `git add -A` lands the resolved state: the unmerged marker for
+            # every path is cleared (the files themselves are already written)
+            self.conflicted = set()
             return ""
         if a and a[0] == "commit":
             if self.stale_lock_once and not self._stale_lock_done:
@@ -171,6 +297,28 @@ class FakeGit(object):
             if len(a) >= 3:
                 self.remotes["%s/%s" % (a[1], a[2])] = self._resolve(a[2]) or self.head
             return "pushed\n"
+        if a and a[0] == "fetch":
+            # `git fetch origin <target-branch>` — record the fetched remote
+            # ref; a ref the test did not seed rides a synthetic no-op target
+            # branch commit at the current head (nothing to take)
+            remote = a[1] if len(a) >= 2 else "origin"
+            ref = a[2] if len(a) >= 3 else ""
+            self.fetched.append((remote, ref))
+            key = "%s/%s" % (remote, ref)
+            if key not in self.remote_refs:
+                base = self.tree(self.head) if self.head else {}
+                sha = self._make_commit("target branch update", dict(base),
+                                        parent=self.head)
+                self.remote_refs[key] = {"sha": sha, "parent": self.head}
+            return ""
+        if a and a[0] == "merge":
+            return self._merge(a)
+        if a and a[0] == "ls-files":
+            # `git ls-files -u` — the unmerged paths, one stage line each
+            if "-u" in a:
+                return "".join("100644 %s\t%s\n" % ("0" * 40, p)
+                               for p in sorted(self.conflicted))
+            return ""
         if a and a[0] == "checkout":
             # `git checkout <ref> -- <path>`: restore the baseline's content
             if "--" in a:
@@ -265,6 +413,9 @@ class FakeGit(object):
         return "\n".join(lines) + ("\n" if lines else "")
 
     def _diff(self, a):
+        # `git diff --name-only --diff-filter=U` — the paths in the unmerged state
+        if "--diff-filter=U" in a:
+            return "".join(p + "\n" for p in sorted(self.conflicted))
         # a range arg (`base...HEAD`) splits into the two refs, wherever it
         # sits among the flags (`git diff --name-only base...HEAD`)
         for _i, _x in enumerate(a):

@@ -6,7 +6,7 @@ Feature: Automatic release on main branch changes
     Given a change is merged into the code-weaver repo's main branch
     And the change's files are not confined to the consumer workflow .github/workflows/code-weaver.yml
     When the release workflow observes the main branch advance
-    Then a new version is created and published without any maintainer action
+    Then a new version is created and published without any maintainer action, the new tag being pushed to the public mirror before the private tag or the GitHub release publishes
     And the release is a GitHub release that a target can pin like any published version
 
   @issue-21 @auto-release
@@ -30,7 +30,7 @@ Feature: Automatic release on main branch changes
     When the release machinery handles that push
     Then no new version tag is created and no new GitHub release is published
     And no version number is spent on a version whose content did not change
-    And the skip is achieved by the release flow checking the push's changed files before publishing or by a trigger the consumer-workflow-only change does not fire
+    And the skip is achieved by the release flow checking the push's changed files before publishing
     And a later push whose change set reaches the published version publishes the next release
 
   @issue-79 @issue-18 @auto-release
