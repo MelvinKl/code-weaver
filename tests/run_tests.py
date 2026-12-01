@@ -21,6 +21,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", ".github", "scripts"))
 
+# The suite is hermetic: scrub the ambient CW_*/INPUT_* settings carried by
+# the host process (the suite may itself run inside a live factory run whose
+# job environment sets them), so every test resolves its configuration from
+# the fixtures it declares, never from the shell it was launched from.
+for _key in [k for k in list(os.environ)
+             if k.startswith("CW_") or k.startswith("INPUT_")]:
+    os.environ.pop(_key, None)
+# the state-dir fallback reads RUNNER_TEMP/TEMP: without a runner's temp dir
+# the suite resolves state from an empty directory, never from the host
+# run's real state chain.
+os.environ.pop("RUNNER_TEMP", None)
+os.environ.pop("RUNNER_HOME", None)
+
 import _index  # noqa: E402
 from _harness import Skip  # noqa: E402
 

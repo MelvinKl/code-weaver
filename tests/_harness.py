@@ -126,6 +126,15 @@ class FakeRunner(object):
         }
         os.makedirs(pairs["RUNNER_TEMP"], exist_ok=True)
         os.makedirs(pairs["RUNNER_HOME"], exist_ok=True)
+        # the simulated runner is hermetic: strip any ambient CW_*/INPUT_*
+        # settings carried by the host process (this test process may itself
+        # run inside a factory run) so the fixtures below are the only
+        # resolution source. envpatch restores the host values at stop().
+        for key in list(os.environ):
+            if key in pairs:
+                continue
+            if key.startswith("CW_") or key.startswith("INPUT_"):
+                pairs[key] = None
         if not self.broken_plumbing:
             # the runner's with:→INPUT_* binding and the job's CW_<name> env
             for name, value in self.inputs.items():

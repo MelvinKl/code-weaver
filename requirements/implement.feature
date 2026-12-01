@@ -130,7 +130,7 @@ Feature: Implementation
     Then the implement stage logs the per-step progress — "step <done>/<total> of the plan done; <remaining> step(s) remain" — done, total and remaining counted from the plan file's checkboxes
     And no "stage complete" is printed by the implement stage while any step of its plan remains open
     And only when the plan file has no open step left does the stage log the all-steps-done line with the plan's total step count — the only line the stage prints that calls the stage complete
-    And the single-call stages keep the plain "clean — stage complete" line — the per-step completion label is the implement stage's own, the shared loop not forcing one wording on every caller
+    And the stages that make a single pi call keep the plain "stage complete" line from the shared stage finish — the per-step completion label is the implement stage's own, the shared loop not forcing one wording on every caller
 
   @implement
   Scenario: Only the Steps checklist counts as open plan steps

@@ -47,7 +47,7 @@ Feature: Only-X-changed guard-rail
 
   @guard
   Scenario: All four checks share one implementation
-    Given the checks are implemented as one shared guard (one script, four call sites)
+    Given the checks are implemented as one shared guard (one implementation, four call sites)
     Then each check collects the files changed against its own baseline
     And compares them against its per-stage allowed set
     And repairs a violation with a pi call — the off-limits files named, told to be reverted, the stage's own work told to stay valid

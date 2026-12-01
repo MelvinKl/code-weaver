@@ -28,6 +28,16 @@ Feature: Pull request and gate loop
     And the body carries no resolved-configuration dump — that lives in the workflow log
     And where the job-env relay dropped the trigger's values, the body still names the issue from the trigger's state files
 
+  @pr
+  Scenario: The PR title describes what the run did
+    When the pr-open stage opens the pull request
+    Then the PR title states what the run actually changed, not only the issue's number and title
+
+  @pr
+  Scenario: The PR body describes what the run actually did
+    When the pr job assembles the PR body — by pi, or by the template fallback
+    Then the body describes what the run actually did, not only what the issue asked for
+
   @gates
   Scenario: All PR-triggered workflows must be green
     Given the PR is open

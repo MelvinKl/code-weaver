@@ -1,15 +1,3 @@
-# requirements/requirements-update.feature
-# Factory stage — the update stage: it sits in the pipeline after the
-# requirement-extraction stage and updates all requirements to the
-# newest version unless prohibited by a Gherkin requirement. The stage
-# is optional — the AUTO_UPDATE setting turns it off, and it is true by
-# default (the setting's configurability lives in configuration.feature).
-# Issue 145 delta — new topic file: no existing file covers the update
-# stage. requirement-extraction.feature's "A bug-labelled run skips the
-# extraction stage" is updated in place — its last Then line now reads
-# "And the run proceeds to the update stage and then to the planning
-# stage", the update stage sitting between the two.
-
 @update
 Feature: The update stage
   As the factory
