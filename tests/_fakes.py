@@ -24,6 +24,7 @@ class FakeGit(object):
     -- <path>, config --get, log, tag, ls-remote, ls-files -u, branch."""
 
     def __init__(self, workspace, initial_files=None, author=("Runner", "runner@target")):
+        self.call_envs = []
         self.stale_lock_once = False
         self._stale_lock_done = False
         self.fail_commit_identity = False
@@ -211,7 +212,13 @@ class FakeGit(object):
         return "Merge branch '%s' into %s\n" % (ref, self.current_branch)
 
     def run(self, argv):
+        # every invocation records its environment too — the pending env set
+        # by the single entry point's fake (install_fake_git) rides the call;
+        # a direct invocation carries none
+        pending = getattr(self, "_pending_env", None)
+        self._pending_env = None
         self.calls.append(list(argv))
+        self.call_envs.append(pending)
         a = list(argv)
         if a and a[0] == "git":
             a = a[1:]
@@ -514,6 +521,7 @@ def install_fake_git(fake):
     import cwlib.gitx as gitx
 
     def fake_run(argv, cwd=None, env=None, input_text=None, timeout=300):
+        fake._pending_env = dict(env) if env is not None else None
         try:
             return fake.run(argv)
         except _FakeGitFailure as e:

@@ -29,7 +29,7 @@ Feature: A target can add the pipeline step that installs the project's dependen
     And the arc42 documentation covering the same mechanism states the same
 
   @dependencies
-  Scenario: The factory's run re-runs the declared dependency-install step as part of the run
+  Scenario: The factory's run upgrades the target project's dependencies
     Given a target project with pinned project dependencies
     And the dependency-upgrade setting is at its default
     And the target declares the step that installs the project's dependencies
@@ -38,7 +38,7 @@ Feature: A target can add the pipeline step that installs the project's dependen
     And the dependency-upgrade stage runs before the implementation stage
 
   @dependencies
-  Scenario: The dependency-upgrade stage leaves the project's functionality to the suite
+  Scenario: The dependency upgrade does not break the project's current functionality
     Given a target project whose test suite passes on the run's baseline
     When the dependency-upgrade stage re-runs the declared install step
     Then the stage itself does not run the project's test suite

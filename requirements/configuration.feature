@@ -20,6 +20,13 @@ Feature: Configuration surface
     And where the provider is empty or absent, the run's commit identity is whatever the runner's own git configuration provides
 
   @config
+  Scenario: The declared git-author inputs are the first-class source for the run's commit identity
+    Given the run's job env carries CW_GIT_AUTHOR_NAME and CW_GIT_AUTHOR_EMAIL — the declared git-author-name and git-author-email inputs
+    When the run resolves its commit identity
+    Then the declared inputs' values are the run's commit identity — the identity the run's commits carry — preferred over the extension env provider's certified identity and over the runner's own git configuration
+    And where a declared input is empty or absent, the resolution falls back to the extension env provider's certified identity, then to the runner's own git configuration
+
+  @config
   Scenario: Additional env vars are configurable
     Given the extension's environment variables are provided as a GitHub secret in ".env" style
     Then all cli calls set the env vars

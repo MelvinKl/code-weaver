@@ -611,3 +611,109 @@ def test_pi_call_that_dies_with_no_output_is_a_dropped_stream():
     reason = runner.read_state("STAGE_EXTRACT_REASON", "")
     check("broken" not in reason.lower() and "environment" not in reason.lower(),
           "the stage did not fail on the grounds of a broken environment")
+
+
+def test_declared_git_author_inputs_are_the_first_class_source():
+    """configuration.feature::The declared git-author inputs are the first-class source for the run's commit identity
+
+    Given the run's job env carries CW_GIT_AUTHOR_NAME and CW_GIT_AUTHOR_EMAIL — the declared git-author-name and git-author-email inputs
+    And the extension-env provider certified an identity and the runner's own git configuration carries one
+    When the run resolves its commit identity
+    Then the declared values are the run's commit identity — preferred over the provider's certified identity and over the runner's own git configuration
+    And the action input is the first of the declared sources"""
+    runner = FakeRunner(prestate={"EXT_ENV_DECLARED": "true"},
+                        files={"README.md": "# target\n"})
+    runner.start()
+    fakegit = FakeGit(runner.workspace,
+                      initial_files={"README.md": "# target\n"})
+    fakegit.config = {"user.name": "Runner Name", "user.email": "runner@run"}
+    runner.write_state("extenv-applied-stage",
+                       "GIT_AUTHOR_NAME=Provider Name\n"
+                       "GIT_AUTHOR_EMAIL=provider@run")
+    from cwlib import gitx
+    ctxs = [install_fake_git(fakegit)]
+    _enter(ctxs)
+    try:
+        # the declared job-env values win over the certified provider identity
+        # and the runner's own git configuration
+        with envpatch({"CW_GIT_AUTHOR_NAME": "Weaver Bot",
+                      "CW_GIT_AUTHOR_EMAIL": "bot@cw"}):
+            name, email = gitx.resolve_identity()
+        check_eq((name, email), ("Weaver Bot", "bot@cw"),
+                 "the declared job-env values win over the provider's certified "
+                 "identity and the runner's config")
+        # the action input is the first of the declared sources
+        with envpatch({"INPUT_GIT_AUTHOR_NAME": "Input Bot",
+                      "INPUT_GIT_AUTHOR_EMAIL": "input@cw",
+                      "CW_GIT_AUTHOR_NAME": "Job Bot",
+                      "CW_GIT_AUTHOR_EMAIL": "job@cw"}):
+            name, email = gitx.resolve_identity()
+        check_eq((name, email), ("Input Bot", "input@cw"),
+                 "the action input is the first of the declared sources")
+    finally:
+        _exit(ctxs)
+        runner.stop()
+
+
+def test_declared_git_author_inputs_fall_back_per_value():
+    """configuration.feature::The declared git-author inputs are the first-class source for the run's commit identity
+
+    Given a declared input is empty or absent
+    When the run resolves its commit identity
+    Then the resolution falls back to the extension-env provider's certified identity, then to the runner's own git configuration — per value"""
+    runner = FakeRunner(prestate={"EXT_ENV_DECLARED": "true"},
+                        files={"README.md": "# target\n"})
+    runner.start()
+    fakegit = FakeGit(runner.workspace,
+                      initial_files={"README.md": "# target\n"})
+    fakegit.config = {"user.name": "Runner Name", "user.email": "runner@run"}
+    runner.write_state("extenv-applied-stage",
+                       "GIT_AUTHOR_NAME=Provider Name\n"
+                       "GIT_AUTHOR_EMAIL=provider@run")
+    from cwlib import gitx
+    ctxs = [install_fake_git(fakegit)]
+    _enter(ctxs)
+    try:
+        # an empty declared input falls back to the provider's certified
+        # identity
+        with envpatch({"CW_GIT_AUTHOR_NAME": "", "CW_GIT_AUTHOR_EMAIL": ""}):
+            name, email = gitx.resolve_identity()
+        check_eq((name, email), ("Provider Name", "provider@run"),
+                 "an empty declared input falls back to the provider's certified identity")
+        # per-value fallback: a declared name rides the provider's email
+        with envpatch({"CW_GIT_AUTHOR_NAME": "Weaver Bot",
+                      "CW_GIT_AUTHOR_EMAIL": ""}):
+            name, email = gitx.resolve_identity()
+        check_eq((name, email), ("Weaver Bot", "provider@run"),
+                 "an empty declared email falls back to the provider's certified email")
+        # no certified provider (the entry's file reads empty): the runner's
+        # own git configuration carries the identity
+        runner.write_state("extenv-applied-stage", "")
+        with envpatch({"CW_GIT_AUTHOR_NAME": "", "CW_GIT_AUTHOR_EMAIL": ""}):
+            name, email = gitx.resolve_identity()
+        check_eq((name, email), ("Runner Name", "runner@run"),
+                 "with no certified provider and no declared input, the runner's own git configuration carries the identity")
+        # an absent declared input with no provider and no runner config
+        # is a factory-level diagnosis, never a raw git fatal
+        fakegit2 = FakeGit(runner.workspace,
+                          initial_files={"README.md": "# target\n"})
+        fakegit2.config = {}
+        try:
+            ctxs2 = [install_fake_git(fakegit2)]
+            _enter(ctxs2)
+            try:
+                with envpatch({"CW_GIT_AUTHOR_NAME": None,
+                              "CW_GIT_AUTHOR_EMAIL": None}):
+                    try:
+                        gitx.resolve_identity()
+                        check(False, "an unresolvable identity raises a factory-level diagnosis")
+                    except gitx.GitFailure as e:
+                        check("factory diagnosis" in str(e),
+                              "the failure is a factory-level diagnosis")
+            finally:
+                _exit(ctxs2)
+        finally:
+            pass
+    finally:
+        _exit(ctxs)
+        runner.stop()

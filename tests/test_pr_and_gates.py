@@ -553,7 +553,9 @@ def test_a_gate_fix_with_no_working_tree_changes_commits_nothing():
 
 
 def test_the_branch_is_updated_with_the_target_branch_before_the_pr_is_opened():
-    """Issue 203 — the AI branch is updated with the target branch before the PR is opened
+    """pr-and-gates.feature::The AI branch is updated with the configured target branch before the PR is opened
+
+    Issue 203 — the AI branch is updated with the target branch before the PR is opened
 
     Given the target branch has advanced past the AI branch's base
     When the pr-open stage runs
@@ -601,7 +603,9 @@ def test_the_branch_is_updated_with_the_target_branch_before_the_pr_is_opened():
 
 
 def test_conflicts_are_resolved_before_the_pr_is_opened():
-    """Issue 203 — merge conflicts are resolved (by pi) before the PR is opened
+    """pr-and-gates.feature::The AI branch is updated with the configured target branch before the PR is opened
+
+    Issue 203 — merge conflicts are resolved (by pi) before the PR is opened
 
     Given both sides changed the same file (a conflicting merge)
     When the pr-open stage runs
@@ -898,3 +902,74 @@ def test_the_pr_body_is_a_structured_document_about_the_issue_and_the_run():
           "the fallback body carries no resolved-configuration dump")
     check("stage complete" not in body and "extract: complete" not in body,
           "the fallback body carries the run's stage outcomes out of the body")
+
+
+def test_a_diverged_merge_carries_the_resolved_commit_identity():
+    """pr-and-gates.feature::A diverged-branch merge carries the run's resolved commit identity
+
+    Given the AI branch has diverged from the configured target branch — the merge must create a merge commit
+    And the runner's own git configuration carries no commit identity
+    And the job env carries CW_GIT_AUTHOR_NAME and CW_GIT_AUTHOR_EMAIL — the declared git-author-name and git-author-email inputs
+    When the pr-open stage updates the AI branch with the configured target branch before the PR is opened
+    Then the merge child runs with the run's resolved commit identity in its environment — the author and the committer (GIT_AUTHOR_NAME / GIT_AUTHOR_EMAIL / GIT_COMMITTER_NAME / GIT_COMMITTER_EMAIL)
+    And the merge lands — the stage is not failed with "Committer identity unknown", and the AI branch is pushed before the PR is opened"""
+    gh = FakeGh(issues={"7": {"number": 7, "title": "make the thing",
+                              "body": "make the thing work twice", "labels": []}})
+    runner, fakegit, gh = _runner(gh=gh,
+                                  prestate={"CW_TARGET_BRANCH": "develop"})
+    fakegit.config = {}  # the runner's own git configuration carries no identity
+    base_sha = fakegit.head
+    # the AI branch advances past the baseline, changing one file
+    with open(os.path.join(runner.workspace, "README.md"), "w", encoding="utf-8") as f:
+        f.write("# ai changed\n")
+    fakegit.run(["git", "add", "-A"])
+    fakegit.run(["git", "commit", "-m", "ai change"])
+    # the fake's commit records no parent — link it to the baseline so the
+    # merge base resolves to the commit both sides fork from
+    fakegit.commits[fakegit.head]["parent"] = base_sha
+    # the target branch advances past the same base, changing a different file
+    fakegit.add_remote_branch("develop",
+                              {"README.md": "# target\n",
+                               "requirements/thing.feature": "Feature: target advanced\n"},
+                              parent=base_sha)
+    stage13 = stage_module("stage13_pr_open")
+    fakepi = FakePi(runner.tmp)
+    fakepi.spec(runner, reply="The PR for issue 7.",
+                usage={"input_tokens": 1, "output_tokens": 1})
+    ctxs = [install_fake_gh(gh), install_fake_git(fakegit),
+            envpatch({"CW_TARGET_BRANCH": "develop",
+                      "CW_GIT_AUTHOR_NAME": "Weaver Bot",
+                      "CW_GIT_AUTHOR_EMAIL": "bot@cw"})]
+    for c in ctxs:
+        c.__enter__()
+    try:
+        with chdir(runner.workspace):
+            rc = stage13.main()
+    finally:
+        for c in reversed(ctxs):
+            c.__exit__(None, None, None)
+        runner.stop()
+    check_eq(rc, 0, "the diverged merge lands — the stage does not fail")
+    merge_idx = [i for i, call in enumerate(fakegit.calls)
+                 if call and call[0] == "merge"]
+    check(merge_idx, "a merge call ran")
+    env = fakegit.call_envs[merge_idx[0]]
+    check(env is not None, "the merge child carries an environment")
+    check_eq(env.get("GIT_AUTHOR_NAME"), "Weaver Bot",
+             "the merge child carries the declared author name")
+    check_eq(env.get("GIT_AUTHOR_EMAIL"), "bot@cw",
+             "the merge child carries the declared author email")
+    check_eq(env.get("GIT_COMMITTER_NAME"), "Weaver Bot",
+             "the merge child carries the committer name")
+    check_eq(env.get("GIT_COMMITTER_EMAIL"), "bot@cw",
+             "the merge child carries the committer email")
+    msgs = [c["message"] for c in fakegit.commits.values()]
+    check(any("Merge branch" in m for m in msgs),
+          "the merge lands as a commit (not 'Already up to date')")
+    check("origin/ai/code-weaver/7" in fakegit.remotes,
+          "the AI branch is pushed before the PR is opened")
+    check(runner.read_file("README.md") == "# ai changed\n",
+          "the workspace carries the AI side's change")
+    check(runner.read_file("requirements/thing.feature") == "Feature: target advanced\n",
+          "the workspace carries the target side's change")
+    check_eq(len(gh.pulls), 1, "the PR is opened after the merge landed")

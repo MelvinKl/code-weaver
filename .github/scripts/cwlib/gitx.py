@@ -17,13 +17,15 @@ What the entry point owns:
   environment still carries wins (leave-untouched), a value the host has
   since lost is re-derived from the entry's own file; where the file itself
   reads empty the failure names the host's process-view reset as the cause;
-- the run's commit identity: the provider-certified name and email where the
-  provider carries them; where the provider is empty or absent the factory
-  writes no identity of its own — the identity is whatever the runner's own
-  git configuration provides; where neither resolves, the failure is a
-  factory-level diagnosis that names the declared provider whose values never
-  arrived — the raw git "tell me who you are" fatal is never the outermost
-  failure signal of the run;
+- the run's commit identity: the declared git-author-name / git-author-email
+  inputs (the factory's documented "the identity the run's commits carry"),
+  resolved through the configuration surface (action input -> CW_<name> job
+  env -> trigger-artifact state); then the provider-certified name and email
+  where the provider carries them; then the runner's own git configuration.
+  The factory writes no identity of its own; where neither resolves, the
+  failure is a factory-level diagnosis that names the declared provider whose
+  values never arrived — the raw git "tell me who you are" fatal is never
+  the outermost failure signal of the run;
 - stream capture of its own: the entry point captures the child's streams
   itself where the caller did not redirect them, so the child's own stderr
   (the git fatal that names the cause) lands in the raised message regardless
@@ -168,14 +170,21 @@ def git_config_value(name, cwd=None):
 
 
 def resolve_identity(identity="stage"):
-    """The run's commit identity: the provider-certified name and email
-    where the provider carries them; the runner's own git configuration
-    where the provider is empty or absent; a factory-level diagnosis where
-    neither resolves. The factory writes no identity of its own."""
-    name = envx.certified("GIT_AUTHOR_NAME", identity)
-    email = envx.certified("GIT_AUTHOR_EMAIL", identity)
-    if name and email:
-        return name, email
+    """The run's commit identity: the declared git-author-name /
+    git-author-email inputs first (the configuration surface's
+    three-source resolution — the action input, the CW_<name> job env, the
+    trigger-artifact state), then the extension-env provider's certified
+    name and email, then the runner's own git configuration — per value, so
+    an empty or absent declared input falls back per value. A factory-level
+    diagnosis where neither resolves. The factory writes no identity of its
+    own."""
+    from . import config as configx
+    name = configx.resolve("git-author-name")[0]
+    email = configx.resolve("git-author-email")[0]
+    if not name:
+        name = envx.certified("GIT_AUTHOR_NAME", identity)
+    if not email:
+        email = envx.certified("GIT_AUTHOR_EMAIL", identity)
     if not name:
         name = git_config_value("user.name")
     if not email:

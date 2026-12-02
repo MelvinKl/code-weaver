@@ -100,9 +100,19 @@ Feature: Pull request and gate loop
     And the stage completes
 
   @pr
-  Scenario: The AI branch is not updated with the target branch before the PR is opened
+  Scenario: The AI branch is updated with the configured target branch before the PR is opened
     Given the AI branch exists at the state the review loop left it
     And the PR is about to be opened
     When the pr-open stage runs
-    Then the PR is opened from the existing AI branch to the configured target-branch
-    And the AI branch is not updated with the configured target branch — no fetch, merge or rebase is applied — before the PR is opened
+    Then the stage fetches the configured target branch and merges it into the AI branch — never a rebase, never a PR merge
+    And the merge lands as a commit and the AI branch is pushed before the PR is opened
+    And merge conflicts are resolved by pi over the conflicted files, bounded by the loop cap, and a resolution that cannot land fails the stage loudly rather than opening a PR over an unresolved merge
+
+  @pr
+  Scenario: A diverged-branch merge carries the run's resolved commit identity
+    Given the AI branch has diverged from the configured target branch — the merge must create a merge commit
+    And the runner's own git configuration carries no commit identity
+    And the job env carries CW_GIT_AUTHOR_NAME and CW_GIT_AUTHOR_EMAIL — the declared git-author-name and git-author-email inputs
+    When the pr-open stage updates the AI branch with the configured target branch before the PR is opened
+    Then the merge child runs with the run's resolved commit identity in its environment — the author and the committer (GIT_AUTHOR_NAME / GIT_AUTHOR_EMAIL / GIT_COMMITTER_NAME / GIT_COMMITTER_EMAIL)
+    And the merge lands — the stage is not failed with "Committer identity unknown", and the AI branch is pushed before the PR is opened

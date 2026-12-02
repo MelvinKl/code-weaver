@@ -246,9 +246,29 @@ def update_branch(resolved):
     except gitx.GitFailure as e:
         raise stage.StageFailure(
             "the fetch of the target branch '%s' failed: %s" % (target, e))
+    # the merge child runs with the run's resolved commit identity in its
+    # environment — the declared git-author inputs first, then the provider's
+    # certified identity, then the runner's own git configuration. an
+    # unresolvable identity must not fail a merge that needs none (an
+    # "Already up to date" merge lands without a commit).
     try:
-        out = gitx.git(["merge", "--no-edit", "origin/%s" % target], cwd=cwd)
+        name, email = gitx.resolve_identity(STAGE)
+    except gitx.GitFailure:
+        merge_env = None
+    else:
+        merge_env = gitx.managed_env(cwd, STAGE)
+        merge_env["GIT_AUTHOR_NAME"] = name
+        merge_env["GIT_AUTHOR_EMAIL"] = email
+        merge_env["GIT_COMMITTER_NAME"] = name
+        merge_env["GIT_COMMITTER_EMAIL"] = email
+    try:
+        out = gitx.git(["merge", "--no-edit", "origin/%s" % target], cwd=cwd,
+                       env=merge_env)
     except gitx.GitFailure as e:
+        if e.is_identity:
+            raise stage.StageFailure(
+                "factory diagnosis: the branch-update merge died on a commit "
+                "identity the run certified (%s)" % e)
         if not _conflicted_paths(cwd):
             raise stage.StageFailure(
                 "the branch update failed (git merge origin/%s): %s"
