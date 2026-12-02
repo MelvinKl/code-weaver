@@ -147,7 +147,7 @@ def body(resolved):
         stage.finish(STAGE, "failed", str(e))
         raise
     state.write("GATE_HEAD_SHA", head)
-    cap = int(resolved["max-loops"] or 25)
+    cap = int(resolved["max-loops"] or 100)
     grace_deadline = time.time() + GRACE_SECONDS
     iteration = 0
     while True:

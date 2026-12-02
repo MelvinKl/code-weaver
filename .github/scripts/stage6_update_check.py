@@ -36,7 +36,7 @@ def body(resolved):
         "baseline_diff_file": state.read("BASELINE_DIFF_FILE", ""),
     }
     try:
-        guard.check(ctx["kind"], ctx, cap=int(resolved["max-loops"] or 25))
+        guard.check(ctx["kind"], ctx, cap=int(resolved["max-loops"] or 100))
     except guard.GuardFailure as e:
         stage.finish(STAGE, "failed",
                      "guard repairs are capped: the same off-limits file keeps "

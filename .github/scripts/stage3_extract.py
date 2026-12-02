@@ -121,7 +121,7 @@ def body(resolved):
         return
 
     baseline = state.record_stage_tip(STAGE)
-    cap = int(resolved["max-loops"] or 25)
+    cap = int(resolved["max-loops"] or 100)
     EMPTY_TOLERANCE = 2
 
     iteration = 0

@@ -72,7 +72,7 @@ def body(resolved):
         return
 
     baseline = state.record_stage_tip(STAGE)
-    cap = int(resolved["max-loops"] or 25)
+    cap = int(resolved["max-loops"] or 100)
     prohibited = prohibited_files(resolved)
     if prohibited:
         logx.stage_log(STAGE, "a Gherkin requirement prohibits the update of: %s "

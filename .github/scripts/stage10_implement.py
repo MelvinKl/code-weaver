@@ -175,7 +175,7 @@ def body(resolved):
         return
 
     state.record_stage_tip(STAGE)
-    cap = int(resolved["max-loops"] or 25)
+    cap = int(resolved["max-loops"] or 100)
     threshold = int(resolved["fastmode-threshold"] or 5)
     baseline = state.read("BASELINE_REF", "HEAD")
     iteration = 0

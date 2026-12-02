@@ -56,7 +56,7 @@ files.
 | `plan-dir` | `plans/` | The per-issue plan directory |
 | `doc-dir` | `docs/` | The arc42 documentation directory |
 | `llm-model` | `Qwen3.8` | Which configured model the run's pi calls use |
-| `max-loops` | `25` | The iteration cap of every bounded loop; `0` means no cap |
+| `max-loops` | `100` | The iteration cap of every bounded loop; `0` means no cap |
 | `pi-timeout` | `21600` | The pi call time cap, in seconds |
 | `job-timeout` | `480` | The job-level timeout backstop (minutes) declared on the extract, update, plan, implement and test-and-review jobs — the stage jobs the factory declares under the input |
 | `fastmode-threshold` | `5` | A plan with fewer open steps than this threshold is implemented in a single iteration |

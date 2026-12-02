@@ -146,7 +146,7 @@ def fix(resolved, problems, report_path, iteration, audit_note=""):
 def body(resolved):
     baseline = state.record_stage_tip(STAGE)
     run_baseline = state.read("BASELINE_REF", baseline) or baseline
-    cap = int(resolved["max-loops"] or 25)
+    cap = int(resolved["max-loops"] or 100)
     audit_note = ""
     iteration = 0
     while True:

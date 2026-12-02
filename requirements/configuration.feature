@@ -48,13 +48,13 @@ Feature: Configuration surface
 
   @config
   Scenario: The loop caps are configurable
-    Given the default is max-loops 25
+    Given the default is max-loops 100
     When a target lowers or raises it
     Then every bounded loop in the pipeline uses the target's values
 
   @config
   Scenario: A loop cap of 0 means no cap
-    Given the default is max-loops 25
+    Given the default is max-loops 100
     When a target sets max-loops to 0
     Then the guard repair, review-fix and gate-fix loops run without a loop-count limit
     And the resolved configuration records the cap as removed (the 0 cap)

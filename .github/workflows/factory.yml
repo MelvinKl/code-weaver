@@ -58,7 +58,7 @@ on:
         type: string
       max-loops:
         description: The iteration cap of every bounded loop; 0 means no cap
-        default: "25"
+        default: "100"
         type: string
       pi-timeout:
         description: The pi call time cap, in seconds

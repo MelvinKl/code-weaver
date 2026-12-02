@@ -170,7 +170,7 @@ def test_which_configured_model_is_used_is_adjustable():
         st.write("IS_BUG", "false")
         st.write("BASELINE_REF", "main")
         st.write("AI_BRANCH", "ai/code-weaver/7")
-        st.write("MAX_LOOPS", "25")
+        st.write("MAX_LOOPS", "100")
         from cwlib import config as cx
         resolved = cx.resolve_all()
         prompt, at = stage3.build_prompt(resolved)
@@ -208,10 +208,10 @@ def test_the_action_ref_is_configurable():
 def test_loop_caps_are_configurable():
     """configuration.feature::The loop caps are configurable
 
-    The default is MAX_LOOPS 25; a target lowers or raises it and every
+    The default is MAX_LOOPS 100; a target lowers or raises it and every
     bounded loop in the pipeline uses the target's values."""
     v, _s = _resolve("max-loops")
-    check_eq(v, "25", "the default max-loops")
+    check_eq(v, "100", "the default max-loops")
     v, _s = _resolve("max-loops", CW_MAX_LOOPS="3")
     check_eq(v, "3", "a target lowers it")
     # every bounded loop reads the resolved cap (via the state the trigger

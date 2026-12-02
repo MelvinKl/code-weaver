@@ -167,7 +167,7 @@ def body(resolved):
     # handed to it
     run_baseline = state.read("BASELINE_REF", baseline) or baseline
     issue_number = state.read("ISSUE_NUMBER", "")
-    cap = int(resolved["max-loops"] or 25)
+    cap = int(resolved["max-loops"] or 100)
     iteration = 0
     feedback = ""
     while True:

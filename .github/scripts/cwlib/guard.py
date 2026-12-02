@@ -163,7 +163,7 @@ def run(kind, ctx, cap=None):
     """Run the shared guard for one stage: collect, compare, repair in a
     bounded loop, then commit the stage's work. Returns the clean changed
     set. Raises GuardFailure where the cap is exhausted."""
-    cap = int(cap if cap is not None else state.read("MAX_LOOPS", "25") or 25)
+    cap = int(cap if cap is not None else state.read("MAX_LOOPS", "100") or 100)
     baseline = ctx["baseline"]
     ok = allowed_set(kind, ctx)
     iteration = 0

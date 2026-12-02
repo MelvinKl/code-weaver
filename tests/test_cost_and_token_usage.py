@@ -175,7 +175,7 @@ def test_a_token_budget_is_no_part_of_the_surface():
     no documented token limit and no workflow input called max-tokens: the
     bounded loops stop on their problem conditions and loop caps, not on
     token spend, and the recorded loop budget is the MAX_LOOPS value
-    (currently 25) in the loop caps section of the settings table."""
+    (currently 100) in the loop caps section of the settings table."""
     fac = wf("factory")
     inputs_block = fac.split("inputs:")[1].split("jobs:")[0]
     check("max-tokens" not in inputs_block, "no workflow input called max-tokens")
@@ -185,7 +185,7 @@ def test_a_token_budget_is_no_part_of_the_surface():
           "no documented token limit in the settings table")
     check("max-loops" in r, "the documented surface still lists the loop caps")
     from cwlib import config as cx
-    check_eq(cx.SETTINGS["max-loops"][0], "25", "the recorded loop budget is the MAX_LOOPS value (currently 25)")
+    check_eq(cx.SETTINGS["max-loops"][0], "100", "the recorded loop budget is the MAX_LOOPS value (currently 100)")
 
 
 def test_a_bounded_loop_stops_on_success_or_cap_not_tokens():

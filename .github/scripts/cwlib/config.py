@@ -27,7 +27,7 @@ SETTINGS = {
     "plan-dir": ("plans/", "the per-issue plan directory", False),
     "doc-dir": ("docs/", "the arc42 documentation directory", False),
     "llm-model": ("Qwen3.8", "which configured model the run's pi calls use", True),
-    "max-loops": ("25", "the iteration cap of every bounded loop; 0 means no cap", False),
+    "max-loops": ("100", "the iteration cap of every bounded loop; 0 means no cap", False),
     "pi-timeout": ("21600", "the pi call time cap, in seconds", False),
     "job-timeout": ("480", "the job-level timeout backstop, in minutes", False),
     "fastmode-threshold": ("5", "a plan below this step count is implemented in a single iteration", False),
