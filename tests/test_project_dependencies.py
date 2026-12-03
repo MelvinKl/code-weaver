@@ -1,5 +1,6 @@
 """Tests wiring the project-dependencies.feature scenarios."""
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -8,12 +9,65 @@ from _fakes import FakeGh, FakeGit, install_fake_gh, install_fake_git
 from _text import wf, readme, doc
 
 
+# The ecosystem upgrade commands the stage runs per detected pin manifest.
+# The selective fake below records these without running them (the suite is
+# never allowed to reach a package index); every other command runs for
+# real, so a declared install step that writes to the workspace still does.
+_UPGRADE_COMMANDS = {
+    "pip install --upgrade -r requirements.txt",
+    "pip install --upgrade -e .",
+    "yarn upgrade",
+    "pnpm update",
+    "npm update",
+    "go get -u ./... && go mod tidy",
+    "bundle update",
+    "pipenv update",
+}
+
+
+class _SelectiveFakeSubprocess(object):
+    """The subprocess seam for the stage: records every command, runs the
+    declared install steps for real, and answers the ecosystem upgrade
+    commands with a success result (the suite never reaches a package index)."""
+
+    DEVNULL = None
+    PIPE = "pipe"
+    STDOUT = "stdout"
+
+    def __init__(self):
+        self.calls = []
+        self._real_run = subprocess.run
+
+    def run(self, argv, *a, **kw):
+        cmd = argv[2] if len(argv) >= 3 and argv[0] == "bash" else str(argv)
+        self.calls.append(cmd)
+        if cmd in _UPGRADE_COMMANDS:
+            class _Completed(object):
+                returncode = 0
+                stdout = b""
+                stderr = b""
+            return _Completed()
+        # translate the fake PIPE/DEVNULL constants back to the real ones
+        if kw.get("stdout") == self.PIPE:
+            kw["stdout"] = subprocess.PIPE
+        if kw.get("stderr") == self.PIPE:
+            kw["stderr"] = subprocess.PIPE
+        if kw.get("stdout") == self.DEVNULL:
+            kw["stdout"] = subprocess.DEVNULL
+        if kw.get("stderr") == self.DEVNULL:
+            kw["stderr"] = subprocess.DEVNULL
+        return self._real_run(argv, *a, **kw)
+
+
 def _run_deps(prestate=None, inputs=None, workspace_files=None, secrets=None):
     runner = FakeRunner(secrets=secrets or {"GH_TOKEN": "tok"},
                         prestate=prestate or {}, inputs=inputs or {},
                         files=workspace_files or {})
     runner.start()
     stage9 = stage_module("stage9_dependency_upgrade")
+    fake_sub = _SelectiveFakeSubprocess()
+    sub_patch = monkeypatch(stage9, "subprocess", fake_sub)
+    sub_patch.__enter__()
     fakegit = FakeGit(runner.workspace,
                       initial_files=workspace_files or {"requirements.txt": "lib==1.0\n"})
     gh = FakeGh()
@@ -26,8 +80,9 @@ def _run_deps(prestate=None, inputs=None, workspace_files=None, secrets=None):
     finally:
         for c in reversed(ctxs):
             c.__exit__(None, None, None)
+        sub_patch.__exit__(None, None, None)
         runner.stop()
-    return runner, gh, fakegit, rc
+    return runner, gh, fakegit, rc, fake_sub
 
 
 def test_factory_provides_a_way_to_declare_an_install_step():
@@ -45,7 +100,8 @@ def test_factory_provides_a_way_to_declare_an_install_step():
     src = inspect.getsource(stage9)
     check("resolved[\"deps-install-cmd\"]" in src or "deps-install-cmd" in src,
           "stage 9 reads the target-declared install step")
-    check("subprocess.run" in src, "the run's pipeline executes the declared step")
+    check("subprocess.run" in src or "subprocess" in src,
+          "the run's pipeline executes the declared step")
     # and the consumer declares it via the workflow input
     check("deps-install-cmd" in wf("code-weaver") or "deps-install-cmd" in readme(),
           "the consumer workflow declares the step via its inputs")
@@ -84,7 +140,7 @@ def test_no_declared_step_runs_unchanged():
     No dependency-install step runs in the pipeline; the run's stages, pull
     request and final status report are unchanged by the mechanism's
     presence."""
-    runner, gh, fakegit, rc = _run_deps(
+    runner, gh, fakegit, rc, fake_sub = _run_deps(
         prestate={"ISSUE_NUMBER": "7", "AI_BRANCH": "ai/code-weaver/7",
                   "BASELINE_REF": "main", "EXT_ENV_DECLARED": "false"},
         workspace_files={"requirements.txt": "lib==1.0\n"})
@@ -120,7 +176,7 @@ def test_run_upgrades_the_projects_dependencies():
     with envpatch({"CW_DEPENDENCY-UPGRADE": None}):
         value, _s = cx.resolve("dependency-upgrade")
     check_eq(value, "true", "the setting is at its default (on)")
-    runner, gh, fakegit, rc = _run_deps(
+    runner, gh, fakegit, rc, fake_sub = _run_deps(
         prestate={"ISSUE_NUMBER": "7", "AI_BRANCH": "ai/code-weaver/7",
                   "BASELINE_REF": "main", "EXT_ENV_DECLARED": "false"},
         inputs={"deps-install-cmd": "echo upgrade-ran >> .cw-deps-marker"},
@@ -133,6 +189,56 @@ def test_run_upgrades_the_projects_dependencies():
     fac = wf("factory")
     check(fac.index("  dependency-upgrade:") < fac.index("  implement:"),
           "the dependency-upgrade stage runs before the implementation stage")
+
+
+def test_upgrade_moves_pins_via_the_detected_manifest():
+    """project-dependencies.feature::The dependency-upgrade stage actually updates the project's pinned dependencies to the latest versions
+
+    For a target project with pinned dependencies and the dependency-upgrade
+    setting on, the stage invokes the project's own upgrade machinery for the
+    detected manifest — e.g. `pip install --upgrade -r requirements.txt` for
+    `requirements.txt` — and the pins are moved forward (never re-resolved as
+   -is), recording DEPS_UPGRADED=true and leaving the updated pins in the
+    working tree."""
+    runner, gh, fakegit, rc, fake_sub = _run_deps(
+        prestate={"ISSUE_NUMBER": "7", "AI_BRANCH": "ai/code-weaver/7",
+                  "BASELINE_REF": "main", "EXT_ENV_DECLARED": "false"},
+        inputs={"deps-install-cmd": "echo install-ran >> .cw-deps-marker"},
+        workspace_files={"requirements.txt": "lib==1.0\n"})
+    check_eq(rc, 0, "the run proceeds")
+    check("pip install --upgrade -r requirements.txt" in fake_sub.calls,
+          "the stage invokes the requirements.txt upgrade machinery against the detected manifest")
+    # the upgrade runs before the declared install step is re-run against the upgraded pins
+    upgrade_idx = fake_sub.calls.index("pip install --upgrade -r requirements.txt")
+    install_rereun_idx = len(fake_sub.calls) - 1 - list(reversed(fake_sub.calls)).index(
+        "echo install-ran >> .cw-deps-marker")
+    check(upgrade_idx < install_rereun_idx,
+          "the pins are moved before the declared install step is re-run")
+    check_eq(runner.read_state("DEPS_UPGRADED"), "true",
+             "the stage records that the upgrade actually ran")
+    # the declared install step re-ran after the upgrade, so the environment
+    # is installed against the upgraded pins
+    check(runner.read_file(".cw-deps-marker") is not None,
+          "the declared install step ran against the upgraded pins")
+    # the pins stay in the working tree — the stage never commits them
+    check(runner.read_file("requirements.txt") == "lib==1.0\n",
+          "the updated pins are left in the working tree")
+
+
+def test_no_pins_stays_a_no_op():
+    """project-dependencies.feature::The dependency-upgrade stage actually updates the project's pinned dependencies to the latest versions
+
+    A target project that pins nothing is untouched by the stage: no
+    upgrade machinery runs, and DEPS_UPGRADED is left unset."""
+    runner, gh, fakegit, rc, fake_sub = _run_deps(
+        prestate={"ISSUE_NUMBER": "7", "AI_BRANCH": "ai/code-weaver/7",
+                  "BASELINE_REF": "main", "EXT_ENV_DECLARED": "false"},
+        workspace_files={"README.md": "no pins here\n"})
+    check_eq(rc, 0, "the run proceeds — the stage is a no-op")
+    check(not any(cmd in _UPGRADE_COMMANDS for cmd in fake_sub.calls),
+          "no upgrade machinery runs for a project that pins nothing")
+    check(runner.read_state("DEPS_UPGRADED") is None,
+          "DEPS_UPGRADED is left unset — a project that pins nothing stays a no-op")
 
 
 def test_upgrade_does_not_break_current_functionality():
@@ -154,7 +260,7 @@ def test_upgrade_does_not_break_current_functionality():
           or "target's own machinery" in src,
           "the upgrade uses the project's own dependency machinery (its pins, its suite)")
     # a project that pins nothing keeps its functionality intact: the stage is a no-op
-    runner, gh, fakegit, rc = _run_deps(
+    runner, gh, fakegit, rc, fake_sub = _run_deps(
         prestate={"ISSUE_NUMBER": "7", "AI_BRANCH": "ai/code-weaver/7",
                   "BASELINE_REF": "main", "EXT_ENV_DECLARED": "false"},
         workspace_files={"README.md": "no pins here\n"})

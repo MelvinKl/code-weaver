@@ -29,7 +29,7 @@ reports what it did and what it cost. Merging stays a human decision.
 | 6 | update-check | The shared guard for the update stage |
 | 7 | plan | Writes one Jira-ticket-style plan per issue at `plans/<issue>.md`: the planner is told which requirement files changed and what those changes are; the plan covers every changed requirement as an ordered, atomic Steps checklist; it may return without creating the plan file when there is nothing to do |
 | 8 | plan-check | The shared guard: only the issue's own plan file may have changed |
-| 9 | dependency-upgrade | Re-runs the target-declared dependency-install step through the project's own machinery (the declared step is the project's own install mechanism), before the implementation stage; the project's functionality is verified later by the test-and-review stage's suite run (default on — configurable off) |
+| 9 | dependency-upgrade | Upgrades the target project's pinned dependencies to the latest versions through the project's own dependency machinery — the ecosystem's own upgrade command per detected manifest (pip/npm/go/bundle/pipenv/setup.py) — then re-runs the target-declared dependency-install step so the environment is installed against the upgraded pins, before the implementation stage; the project's functionality is verified later by the test-and-review stage's suite run (default on — configurable off) |
 | 10 | implement | Works the plan one step at a time — or all steps in a single iteration where the plan's open step count is below the fastmode threshold — committing and pushing after each completed step; generates tests that cite the Gherkin scenario they arose from, keeps the arc42 docs complete and the README current; never edits requirements |
 | 11 | implement-check | The shared guard, running inverted-allow: the requirements dir and the plan dir are the denied set, with exactly the current issue's plan file and pycache re-allowed |
 | 12 | test-and-review | Runs the target's suite (`make test`) — every Gherkin scenario under the requirements dir is wired into the suite — and pi marks each scenario of the changed feature files fulfilled or unfulfilled; a self-correcting fix loop (bounded by `max-loops`) fixes and re-reviews until zero problems remain |
@@ -102,10 +102,16 @@ dependency-install step runs unchanged — no dependency-install step runs in
 the pipeline, and the run's stages, pull request and final status report are
 unchanged by the mechanism's presence.
 
-Separately, the run's pipeline re-runs the declared dependency-install step
-through the project's own machinery: the dependency-upgrade stage (stage 9)
-runs before the implementation stage, and is on by default — a target turns
-it off by setting `dependency-upgrade: "false"` in its consumer workflow.
+Separately, the run's pipeline upgrades the project's pinned dependencies to
+the latest versions through the project's own dependency machinery — the
+dependency-upgrade stage (stage 9), which runs the ecosystem's own upgrade
+command for each detected pin manifest (e.g. `pip install --upgrade -r requirements.txt`
+for `requirements.txt`, `npm update` for `package.json`, `go get -u ./... && go mod tidy`
+for `go.mod`, `bundle update` for `Gemfile`, `pipenv update` for `Pipfile`,
+`pip install --upgrade -e .` for `setup.py`/`pyproject.toml`), then re-runs the
+target-declared dependency-install step so the environment is installed against
+the upgraded pins, runs before the implementation stage, and is on by default —
+a target turns it off by setting `dependency-upgrade: "false"` in its consumer workflow.
 The project's functionality is verified later, by the test-and-review stage's
 suite run against the installed dependencies.
 
@@ -154,7 +160,7 @@ a GitHub secret — never in the repo.
 ## The requirements oracle
 
 The factory's own requirements — the Gherkin scenarios it holds itself to —
-live in `requirements/`: **18 feature files** holding **212 scenarios**,
+live in `requirements/`: **18 feature files** holding **213 scenarios**,
 structured by topic (each feature file owns a topic). Every scenario is
 wired into the test suite under `tests/` and runs as an executable
 acceptance test via `make test`. The arc42 chapters under `docs/` describe

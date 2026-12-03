@@ -17,7 +17,7 @@ Feature: Requirement extraction
   Scenario: Requirements are derived from the project itself
     Given the project has the arc42 markdown files, docs/ and README.md
     When the extraction stage runs pi with the requirements prompt template
-    Then pi reads the arc42 markdown files, the baseline diff and docs/README as context
+    Then pi reads the arc42 documentation under docs/, the baseline diff of the issue's changed files and the README at README.md as context
     And pi reads the oracle files it judges relevant from the requirements directory on demand
     And the derived requirements are the delta implied by the issue text against that baseline
 

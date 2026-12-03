@@ -1,4 +1,5 @@
 Feature: Factory trigger
+
   Background:
     Given the target repo has installed the code-weaver workflow
     And the workflow references the factory as a reusable workflow
@@ -30,11 +31,12 @@ Feature: Factory trigger
     Then the factory runs for issue 42
 
   @trigger @safety
-  Scenario: A broken runner pre-requisite fails the trigger stage with a precise diagnosis
+  Scenario Outline: A broken runner pre-requisite fails the trigger stage with a precise diagnosis
     Given the factory's runner environment is <state>
     When the factory's trigger stage starts
     Then the stage fails before any issue work
     And the failure message names <diagnosis>
+
     Examples:
       | state                                       | diagnosis                                        |
       | the GH_TOKEN secret is not set              | the secret is empty                              |

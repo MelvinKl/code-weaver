@@ -49,44 +49,70 @@ def run_declared_install(resolved):
     state.write("DEPS_INSTALL_DECLARED", "true")
 
 
+def _upgrade_commands(cwd):
+    """The ecosystem upgrade command per detected pin manifest, run in the
+    workspace. Each entry is (manifest, shell command). Returns [] where
+    the project pins nothing."""
+    cwd_exists = lambda name: os.path.isfile(os.path.join(cwd, name))
+    cmds = []
+    if cwd_exists("requirements.txt"):
+        cmds.append(("requirements.txt",
+                     "pip install --upgrade -r requirements.txt"))
+    if cwd_exists("pyproject.toml") or cwd_exists("setup.py"):
+        cmds.append(("pyproject.toml/setup.py",
+                     "pip install --upgrade -e ."))
+    if cwd_exists("package.json"):
+        if cwd_exists("yarn.lock"):
+            cmds.append(("package.json", "yarn upgrade"))
+        elif cwd_exists("pnpm-lock.yaml"):
+            cmds.append(("package.json", "pnpm update"))
+        else:
+            cmds.append(("package.json", "npm update"))
+    if cwd_exists("go.mod"):
+        cmds.append(("go.mod", "go get -u ./... && go mod tidy"))
+    if cwd_exists("Gemfile"):
+        cmds.append(("Gemfile", "bundle update"))
+    if cwd_exists("Pipfile"):
+        cmds.append(("Pipfile", "pipenv update"))
+    return cmds
+
+
 def upgrade_dependencies(resolved):
-    """Upgrade the project's dependencies to newer versions, keeping the
-    project's functionality intact: the project's test suite passes on the
-    run's baseline, and it still passes against the upgraded dependencies.
-    The upgrade goes through the target's own dependency machinery where one
-    is declared; where the project pins nothing the stage is a no-op."""
+    """Upgrade the project's pinned dependencies to the latest versions
+    available, moving the pins through the target's own machinery per
+    detected manifest (pip/npm/go/bundle/pipenv/...). The
+    updated pin files are left in the working tree for the stages that
+    consume them; the run's functionality is verified later by the
+    test-and-review stage, never here. A project that pins nothing stays
+    a no-op."""
     cwd = os.environ.get("GITHUB_WORKSPACE")
-    pinned = []
-    for name in ("requirements.txt", "pyproject.toml", "package.json",
-                 "setup.py", "Pipfile", "Gemfile", "go.mod"):
-        if os.path.isfile(os.path.join(cwd, name)):
-            pinned.append(name)
-    if not pinned:
+    upgrades = _upgrade_commands(cwd)
+    if not upgrades:
         logx.stage_log(STAGE, "the project pins no dependencies — the upgrade "
                                "is a no-op")
         return
-    # re-resolve the project's own install mechanism to move the pins forward
-    cmd = resolved["deps-install-cmd"]
-    if cmd.strip():
-        # the declared step is the project's own machinery: re-running it
-        # against the package index moves pinned dependencies to newer
-        # versions while the lock resolves
-        logx.stage_log(STAGE, "upgrading the project's dependencies through the "
-                               "target's own machinery: %s" % cmd)
+    for manifest, cmd in upgrades:
+        logx.stage_log(STAGE, "upgrading %s through the project's own "
+                               "dependency machinery: %s" % (manifest, cmd))
         proc = subprocess.run(["bash", "-c", cmd], cwd=cwd,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               timeout=1800)
         if proc.returncode != 0:
             raise stage.StageFailure(
-                "the dependency upgrade failed through the project's machinery "
-                "(exit %d): %s"
-                % (proc.returncode, proc.stderr.decode("utf-8", "replace")[:400]))
+                "the dependency upgrade failed for %s (exit %d): %s"
+                % (manifest, proc.returncode,
+                   proc.stderr.decode("utf-8", "replace")[:400]))
+    # re-run the target-declared install step so the environment is
+    # installed against the upgraded pins
+    if resolved["deps-install-cmd"].strip():
+        logx.stage_log(STAGE, "re-running the target-declared dependency-install "
+                               "step against the upgraded pins")
+        run_declared_install(resolved)
     else:
-        logx.stage_log(STAGE, "the project pins its dependencies (%s) but "
-                               "declares no upgrade machinery — the pins stay "
-                               "put and the run's functionality is intact"
-                       % ", ".join(pinned))
-    state.write("DEPS_UPGRADED", "true" if cmd.strip() else "false")
+        logx.stage_log(STAGE, "the project pins its dependencies but declares no "
+                               "dependency-install step — the upgraded pins are "
+                               "left in the working tree")
+    state.write("DEPS_UPGRADED", "true")
 
 
 def body(resolved):

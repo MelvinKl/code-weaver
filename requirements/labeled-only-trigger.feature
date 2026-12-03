@@ -1,4 +1,5 @@
 Feature: Labeled-only factory trigger
+
   Background:
     Given the code-weaver repo's own consumer workflow .github/workflows/code-weaver.yml
     And the README's "Consume it (by ref)" example of a target code-weaver workflow

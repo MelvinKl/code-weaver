@@ -43,7 +43,7 @@ Feature: Reporting
   @report
   Scenario: The arc42 documents the AI activity
     When the report stage runs
-    Then an AI-activity section is added to an arc42 markdown file under docs/
+    Then the AI-activity section of an arc42 markdown file under docs/ carries one entry per factory run — the run result, the source issue and the run's token usage
 
   @report
   Scenario: A failed run is reported too

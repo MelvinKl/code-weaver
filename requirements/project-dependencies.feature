@@ -51,3 +51,10 @@ Feature: A target can add the pipeline step that installs the project's dependen
     When the maintainer looks for how the run's pipeline treats the project's dependencies
     Then the README describes the dependency-upgrade stage and how a target turns it off
     And the arc42 documentation covering the same mechanism states the same
+
+  @dependencies
+  Scenario: The dependency-upgrade stage actually updates the project's pinned dependencies to the latest versions
+    Given a target project with pinned dependencies
+    And the dependency-upgrade setting is on
+    When the dependency-upgrade stage runs
+    Then the project's pinned dependencies are moved to the latest versions available through the project's own dependency machinery

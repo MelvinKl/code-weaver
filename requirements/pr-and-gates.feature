@@ -45,7 +45,7 @@ Feature: Pull request and gate loop
     And the body states what the plan set out to build and how the review went
     And the body states the target branch and that merging is a human decision
     And the body carries no resolved-configuration dump — that lives in the workflow log
-    And the body carries the run's stage outcomes out of the body — the body describes the issue and the run's outcome, not the machinery that produced it
+    And the body carries no stage-outcome dump — the body describes the issue and the run's outcome, not the machinery that produced it
 
   @gates
   Scenario: All PR-triggered workflows must be green

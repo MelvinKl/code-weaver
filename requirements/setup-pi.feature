@@ -130,9 +130,10 @@ Feature: The setup-pi stage installs and configures pi for the run
   @setup
   Scenario: The run's commits carry the author identity the extension's environment provides
     Given the run's provider carries GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL
+    And the run declares no git-author name or email input
     When the run commits its stage work on the AI branch
-    Then the commits carry the provided name and email as their author identity
-    And where the provider is empty or absent, the factory writes no identity of its own — the run's commit identity is whatever the runner's own git configuration provides
+    Then the commits carry the provider's provided name and email as their author identity
+    And where the provider is empty or absent, the commit identity comes from the declared git-author name and email inputs where those resolve, else from the runner's own git configuration — the factory writes no identity of its own
 
   @setup @docs
   Scenario: The documented setup stage installs and configures pi for the run
@@ -196,6 +197,7 @@ Feature: The setup-pi stage installs and configures pi for the run
   Scenario: A commit with no resolvable identity fails with a factory-level diagnosis
     Given the extension-env provider was declared for the run
     And the provider's values did not arrive in the job
+    And the run declares no git-author name or email input
     And the runner's own git configuration carries no commit identity
     When a stage commits its work on the AI branch
     Then the commit fails with a factory-level error that names the cause — the declared provider whose values never arrived

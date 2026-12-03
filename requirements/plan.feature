@@ -51,7 +51,7 @@ Feature: Planning
   Scenario: The plan is grounded in the current architecture
     Given the project's arc42 documentation is a set of markdown files
     When the plan stage runs
-    Then pi read the arc42 markdown files and docs/ as context
+    Then pi reads the arc42 markdown files under the doc dir as context
     And the plan is consistent with the documented architecture
 
   @plan

@@ -147,4 +147,3 @@ Feature: Implementation
     When the implement stage commits that iteration's work
     Then the stage skips the empty commit instead of failing
     And the iteration is logged as a no-op with no commit or push of the empty iteration
-

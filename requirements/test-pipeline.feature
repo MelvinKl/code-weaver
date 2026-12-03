@@ -1,5 +1,6 @@
 @issue-198 @test-pipeline
 Feature: Test pipeline on main and PRs
+
   @issue-198 @test-pipeline
   Scenario: The pipeline runs the tests on a change to the main branch
     Given a change is pushed to the code-weaver repo's main branch

@@ -65,7 +65,7 @@ Feature: Reuse by ref, never copy-paste
 
   @reuse
   Scenario: Stage steps declare their shell explicitly
-    Given a reusable-workflow factory consumed by this repo's ref
+    Given a reusable-workflow factory
     And the factory's stage steps are inlined workflow steps whose run blocks run scripts
     When a stage step defines a run: but no shell:
     Then the step relies on the runner's default shell instead of the one the script was written against

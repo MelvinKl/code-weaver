@@ -40,10 +40,13 @@ stage's suite run). A target that declares no dependency-install step runs
 unchanged.
 
 Separately, the dependency-upgrade stage (stage 9) upgrades the target
-project's dependencies to newer versions — default on, configurable off via
-the `dependency-upgrade` input — runs before the implementation stage, and
-keeps the project's current functionality intact (the project's test suite
-still passes against the upgraded dependencies).
+project's pinned dependencies to the latest versions — default on, configurable
+off via the `dependency-upgrade` input — runs before the implementation stage,
+and keeps the project's current functionality intact (the project's test suite
+still passes against the upgraded dependencies). It runs the ecosystem's own
+upgrade command for each detected pin manifest (pip/npm/go/bundle/pipenv/
+setup.py), then re-runs the target-declared dependency-install step so the
+environment is installed against the upgraded pins.
 
 ## The runtime tree and the release flow
 
