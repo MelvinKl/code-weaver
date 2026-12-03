@@ -5,7 +5,7 @@ Feature: Reporting
     Given the pipeline reached the report stage
     When the report stage runs
     Then the PR description carries the run status — a compact "Run status" footer with the result — appended to the rich body the pr-open stage wrote
-    And the footer lists the run's total input tokens, output tokens and total cost
+    And the footer lists the run's total input tokens, output tokens and total cost, plus the deduplicated delivery picture
     And the source issue and the run's plan intent and review verdict are already in the preserved body
     And a stage that was skipped is reported as skipped, not as complete
     And no separate report file is written into the repo
@@ -43,7 +43,7 @@ Feature: Reporting
   @report
   Scenario: The arc42 documents the AI activity
     When the report stage runs
-    Then an AI-activity section is added to the arc42 markdown files under docs/
+    Then an AI-activity section is added to an arc42 markdown file under docs/
 
   @report
   Scenario: A failed run is reported too

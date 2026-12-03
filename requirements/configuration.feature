@@ -14,7 +14,8 @@ Feature: Configuration surface
 
   @config
   Scenario: The git author is configurable
-    Given the run's extension env provider carries GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL
+    Given the declared git-author inputs are empty or absent
+    And the run's extension env provider carries GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL
     When the run commits its stage work on the AI branch
     Then all git actions use that identity (pi invocations and deterministic invocations through helper functions)
     And where the provider is empty or absent, the run's commit identity is whatever the runner's own git configuration provides

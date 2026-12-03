@@ -54,9 +54,10 @@ Feature: Requirement extraction
   @extraction
   Scenario: Re-running extraction on unchanged input is idempotent
     Given the extraction stage already wrote the requirements for an issue
+    And the run's input (the project tree and the issue) is unchanged
     When the extraction stage runs again for the same issue
-    Then it updates the same requirement file in place (named after the topic the delta covers)
-    And no duplicate requirement files fork
+    Then no new delta is produced — the re-run writes nothing and produces no duplicated scenarios
+    And the requirements tree is left as the previous run left it
 
   Scenario: The extraction prompt names the oracle directory; pi picks the relevant files
     Given the extraction stage assembles the pi call for the derivation
