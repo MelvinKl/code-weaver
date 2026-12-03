@@ -834,3 +834,210 @@ def test_a_clean_per_step_iteration_commits_nothing():
           "the iteration is logged as a no-op (%r)" % log)
     check("origin/ai/code-weaver/7" in fakegit.remotes,
           "the real per-step commit is still pushed")
+
+
+def test_a_fastmode_run_commits_and_pushes_its_completed_step():
+    """implement.feature::A fastmode run commits and pushes its completed step(s)
+
+    Given the plan file's open step count is below the fastmode threshold
+    When the single fastmode iteration completes a step
+    Then the step's changes are committed and pushed on the AI branch — the same as a per-step run"""
+    steps = ["step one", "step two"]  # 2 open < threshold 5
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": _plan(steps),
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "worked every step",
+         "write": {"src/thing.py": "WORKS = True\n",
+                    "plans/7.md": _plan(steps, done=2)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check_eq(rc, 0)
+    check_eq(scripted.calls(), 1, "the plan is below the fastmode threshold")
+    work_commits = [c for c in fakegit.commits.values()
+                    if "code-weaver: issue 7" in c["message"]]
+    check(len(work_commits) == 1,
+          "the fastmode iteration commits its work — one commit (%d)"
+          % len(work_commits))
+    check("implement" in work_commits[0]["message"],
+          "the fastmode commit names the plan-level work (%r)"
+          % work_commits[0]["message"])
+    check("origin/ai/code-weaver/7" in fakegit.remotes,
+          "the fastmode iteration pushes the AI branch")
+    check(fakegit.remotes["origin/ai/code-weaver/7"] == fakegit.head,
+          "a run terminated after that push keeps the completed work on the remote branch")
+
+
+def test_a_fastmode_run_that_fails_on_a_later_step_still_has_its_completed_step_committed_and_pushed():
+    """implement.feature::A fastmode run that fails on a later step still has its completed step committed and pushed
+
+    Given the plan file's open step count is below the fastmode threshold
+    And the fastmode iteration completed a code step but failed on a later step
+    When the implement stage fails
+    Then the completed code step's work is already committed and pushed on the AI branch before the failure is recorded"""
+    steps = ["step one", "step two"]  # 2 open < threshold 5
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": _plan(steps),
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    # the fastmode iteration completes the code step and then fails on the
+    # later step — pi exits non-zero after landing the completed work, so
+    # the per-iteration commit never runs and only the residual commit
+    # block (the failure path) can commit the completed step
+    scripted.spec(runner, [
+        {"exit": 1, "reply": "worked step one, then failed on the later step",
+         "write": {"src/s1.py": "S1 = 1\n",
+                    "plans/7.md": _plan(steps, done=1)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check(rc != 0, "the stage fails on the later step")
+    reason = runner.read_state("STAGE_IMPLEMENT_REASON", "")
+    check("pi call failed" in reason,
+          "the failure is the pi call failure (%r)" % reason)
+    check("- [x] step one" in _plan_at(runner),
+          "the completed code step is still marked done in the plan file")
+    check("- [ ] step two" in _plan_at(runner),
+          "the later step stays open")
+    work_commits = [c for c in fakegit.commits.values()
+                    if "code-weaver: issue 7" in c["message"]]
+    check(len(work_commits) == 1,
+          "the completed step's work is committed (%d commits — the residual "
+          "commit on the failure path committed the completed work)"
+          % len(work_commits))
+    check("origin/ai/code-weaver/7" in fakegit.remotes,
+          "the completed code step's work is pushed before the failure is recorded")
+    check(fakegit.remotes["origin/ai/code-weaver/7"] == fakegit.head,
+          "the push landed the completed work on the remote branch")
+
+
+def test_owner_only_steps_are_excluded_from_the_implement_loop():
+    """implement.feature::Owner-only or not-code steps are excluded from the implement loop
+
+    Given the plan file's open steps include a step explicitly marked as owner-only or not-code
+    When the implement stage runs
+    Then the owner-only step is not handed to pi
+    And the step is skipped with a clear log line
+    And the step does not become the loop's permanent retry target"""
+    plan_text = ("# 7 — make the thing\n\n## Steps\n\n"
+                 "- [ ] step one\n"
+                 "- [ ] install + smoke (owner-only)\n"
+                 "- [ ] step three\n")
+    plan_done_step1 = ("# 7 — make the thing\n\n## Steps\n\n"
+                       "- [x] step one\n"
+                       "- [ ] install + smoke (owner-only)\n"
+                       "- [ ] step three\n")
+    plan_done_2 = ("# 7 — make the thing\n\n## Steps\n\n"
+                   "- [x] step one\n"
+                   "- [ ] install + smoke (owner-only)\n"
+                   "- [x] step three\n")
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": plan_text,
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    # per-step path: one workable step per iteration, owner-only excluded
+    runner.write_state("CONFIG_FASTMODE-THRESHOLD", "1")
+    os.environ["CW_PI_CAPTURE_DIR"] = runner.tmp
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "worked step one",
+         "write": {"src/s1.py": "S1 = 1\n", "plans/7.md": plan_done_step1},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+        {"exit": 0, "reply": "worked step three",
+         "write": {"src/s3.py": "S3 = 3\n", "plans/7.md": plan_done_2},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    try:
+        rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    finally:
+        os.environ.pop("CW_PI_CAPTURE_DIR", None)
+        runner.stop()
+    check(rc != 0, "the stage fails fast once only the owner-only step remains")
+    check_eq(scripted.calls(), 2,
+             "the owner-only step is never handed to pi — one pi call per workable step")
+    import json
+    caps = [json.loads(l) for l in open(os.path.join(runner.tmp,
+                                                      "cwpi-captures.jsonl"),
+                                         encoding="utf-8")]
+    import re as _re
+    directive_1 = _re.search(r"work exactly ONE open step[^\n]*",
+                             caps[0]["prompt"])
+    check(directive_1 is not None, "the first pi call carries a per-step directive")
+    check("install + smoke" not in directive_1.group(0),
+          "the first pi call's directive does not target the owner-only step")
+    check("step one" in directive_1.group(0),
+          "the first pi call's directive names the next workable step")
+    directive_2 = _re.search(r"work exactly ONE open step[^\n]*",
+                             caps[1]["prompt"])
+    check(directive_2 is not None, "the second pi call carries a per-step directive")
+    check("step three" in directive_2.group(0),
+          "the second pi call's directive names the next workable step")
+    check("install + smoke" not in directive_2.group(0),
+          "the second pi call's directive also excludes the owner-only step")
+    check("not owner-only" in caps[0]["prompt"],
+          "the directive excludes owner-only steps")
+    log = runner.read_state("stage-log-implement", "")
+    check("skipping owner-only step" in log,
+          "the owner-only step is skipped with a clear log line (%r)" % log)
+    check("install + smoke" in log,
+          "the log line names the skipped step (%r)" % log)
+    plan_text_after = _plan_at(runner)
+    check("- [ ] install + smoke (owner-only)" in plan_text_after,
+          "the owner-only step is not marked done and never worked")
+    check("- [x] step one" in plan_text_after,
+          "the workable steps are marked done")
+    check("- [x] step three" in plan_text_after,
+          "the workable steps are marked done")
+    reason = runner.read_state("STAGE_IMPLEMENT_REASON", "")
+    check("install + smoke" in reason,
+          "the failure names the owner-only step (%r)" % reason)
+    check("the implement loop reached its cap" not in reason,
+          "the owner-only step is not the loop's permanent retry target (%r)" % reason)
+
+
+def test_a_no_progress_owner_or_not_applicable_step_fails_the_stage_fast():
+    """implement.feature::A no-progress owner or not-applicable step fails the stage fast
+
+    Given the plan file's only remaining open step is owner-only or not-applicable
+    When the implement stage runs
+    Then the stage fails with a clear message naming the owner-only step
+    And the loop does not spin to the iteration cap on that step"""
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": _plan(["step one",
+                             "install + smoke (owner performs this)"], done=1),
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "should not be called",
+         "usage": {"input_tokens": 1, "output_tokens": 0}},
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check(rc != 0, "the stage fails — the only remaining open step is owner-only")
+    check_eq(scripted.calls(), 0,
+             "no pi call is spent — the owner-only step is never handed to pi")
+    reason = runner.read_state("STAGE_IMPLEMENT_REASON", "")
+    check("install + smoke" in reason,
+          "the failure names the owner-only step (%r)" % reason)
+    check("owner-only" in reason,
+          "the failure explains the step is owner-only (%r)" % reason)
+    check("the implement loop reached its cap" not in reason,
+          "the loop does not spin to the iteration cap on the owner-only step (%r)" % reason)
+    log = runner.read_state("stage-log-implement", "")
+    check("skipping owner-only step" in log,
+          "the owner-only step is logged as skipped (%r)" % log)

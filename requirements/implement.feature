@@ -147,3 +147,31 @@ Feature: Implementation
     When the implement stage commits that iteration's work
     Then the stage skips the empty commit instead of failing
     And the iteration is logged as a no-op with no commit or push of the empty iteration
+
+  @implement
+  Scenario: A fastmode run commits and pushes its completed step(s)
+    Given the plan file's open step count is below the fastmode threshold
+    When the single fastmode iteration completes a step
+    Then the step's changes are committed and pushed on the AI branch — the same as a per-step run
+
+  @implement
+  Scenario: A fastmode run that fails on a later step still has its completed step committed and pushed
+    Given the plan file's open step count is below the fastmode threshold
+    And the fastmode iteration completed a code step but failed on a later step
+    When the implement stage fails
+    Then the completed code step's work is already committed and pushed on the AI branch before the failure is recorded
+
+  @implement
+  Scenario: Owner-only or not-code steps are excluded from the implement loop
+    Given the plan file's open steps include a step explicitly marked as owner-only or not-code
+    When the implement stage runs
+    Then the owner-only step is not handed to pi
+    And the step is skipped with a clear log line or marked done-or-deferred explicitly
+    And the step does not become the loop's permanent retry target
+
+  @implement
+  Scenario: A no-progress owner or not-applicable step fails the stage fast
+    Given the plan file's only remaining open step is owner-only or not-applicable
+    When the implement stage runs
+    Then the stage fails with a clear message naming the owner-only step
+    And the loop does not spin to the iteration cap on that step
