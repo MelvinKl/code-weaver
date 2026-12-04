@@ -89,7 +89,7 @@ Feature: Pull request and gate loop
   Scenario: Merging stays a human decision
     Given the PR is open and all gates are green
     Then the factory does not merge the PR itself
-    And merging is manual unless auto-merge is explicitly opted in
+    And merging is manual — the factory never merges the PR itself
 
   @gates
   Scenario: A gate fix with no working-tree changes commits nothing

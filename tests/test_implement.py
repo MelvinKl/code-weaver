@@ -1041,3 +1041,153 @@ def test_a_no_progress_owner_or_not_applicable_step_fails_the_stage_fast():
     log = runner.read_state("stage-log-implement", "")
     check("skipping owner-only step" in log,
           "the owner-only step is logged as skipped (%r)" % log)
+
+
+def test_the_implement_stage_carries_the_full_issue_description_alongside_the_requirement_changes():
+    """implement.feature::The implement stage carries the full issue description alongside the requirement changes
+
+    Given the implement stage renders the implement prompt
+    When the prompt is rendered with the issue number, title and body and the run's requirement-change delta
+    Then the instructions carry the issue — its number, title and body — alongside the requirement changes the run produced"""
+    stage_module("stage10_implement")
+    from cwlib import prompts
+    rendered = prompts.render("implement", {
+        "ISSUE_NUMBER": "7",
+        "ISSUE_TITLE": "make the thing",
+        "ISSUE_BODY": "the thing is broken",
+        "REQUIREMENT_CHANGES": "+Scenario: the thing works",
+        "CHANGED_FILES": "- requirements/thing.feature",
+        "PLAN_FILE": "plans/7.md",
+        "PLAN_FILE_CONTENT": "# 7 — make the thing\n",
+        "SYSTEM_PROMPT_CONTENT": prompts.SYSTEM_PROMPT,
+        "STEP_DIRECTIVE": "work EVERY open step",
+        "REQUIREMENTS_DIR": "requirements/", "DOC_DIR": "docs/",
+        "TESTS_DIR": "tests/", "BROWNFIELD_NOTE": "",
+    })
+    check("7" in rendered and "make the thing" in rendered,
+          "the issue number and title are carried as what the implementation must cover")
+    check("the thing is broken" in rendered,
+          "the issue body is carried alongside the plan")
+    check("Requirements changes" in rendered or "Requirement changes" in rendered,
+          "the requirement-changes block is present")
+    check("+Scenario: the thing works" in rendered,
+          "the delta text the run produced is carried alongside the issue description")
+    check("- requirements/thing.feature" in rendered,
+          "the changed-file list is carried alongside the delta text")
+
+
+def test_work_reads_the_issue_and_the_requirement_changes_from_the_run_state():
+    """implement.feature::The implement stage carries the full issue description alongside the requirement changes
+
+    Given the implement stage builds pi's context
+    When work() reads the issue title and body from the run state and passes the requirement-change delta to the rendered prompt
+    Then the rendered prompt carries ISSUE_TITLE, ISSUE_BODY and REQUIREMENT_CHANGES"""
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "..", ".github", "scripts", "stage10_implement.py"),
+               encoding="utf-8").read()
+    check('state.read("ISSUE_TITLE"' in src,
+          "work() reads the issue title from the run state")
+    check('state.read("ISSUE_BODY"' in src,
+          "work() reads the issue body from the run state")
+    check("REQUIREMENT_CHANGES" in src,
+          "work() passes the requirement-change delta to the rendered prompt")
+    check("CHANGED_FILES" in src and "changed_oracle_files" in src,
+          "work() computes the run's changed requirement files and the delta text")
+
+
+def test_a_bug_labelled_run_carries_the_issue_and_the_delta_to_pi():
+    """implement.feature::The implement stage carries the full issue description alongside the requirement changes
+
+    Given a bug-labelled run whose extraction stage was skipped
+    When the implement stage builds pi's context
+    Then the captured prompt carries the issue — its number, title and body — alongside any requirement changes the run produced"""
+    steps = ["step one", "step two"]  # below the fastmode threshold
+    runner, fakegit, fakegh = _runner(
+        prestate={"IS_BUG": "true", "ISSUE_TITLE": "the fix",
+                  "ISSUE_BODY": "the bug is real and needs a fix"},
+        files={
+            "README.md": "# target\n",
+            "plans/7.md": _plan(steps),
+            "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+        })
+    # the run produced a requirement change since the baseline: commit one
+    baseline = sorted(fakegit.commits)[0]
+    runner.write_state("BASELINE_REF", baseline)
+    with open(os.path.join(runner.workspace, "requirements", "thing.feature"),
+              "a", encoding="utf-8") as f:
+        f.write("  Scenario: a new scenario\n")
+    fakegit.run(["add", "-A"])
+    fakegit.run(["commit", "-m", "code-weaver: requirements"])
+    stage10 = stage_module("stage10_implement")
+    os.environ["CW_PI_CAPTURE_DIR"] = runner.tmp
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "worked every step",
+         "write": {"plans/7.md": _plan(steps, done=2)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    try:
+        rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    finally:
+        os.environ.pop("CW_PI_CAPTURE_DIR", None)
+        runner.stop()
+    check_eq(rc, 0)
+    import json
+    caps = [json.loads(l) for l in open(os.path.join(runner.tmp,
+                                                      "cwpi-captures.jsonl"),
+                                         encoding="utf-8")]
+    check_eq(len(caps), 1, "one pi call — below the fastmode threshold")
+    prompt = caps[0]["prompt"]
+    check("7" in prompt and "the fix" in prompt,
+          "the captured prompt carries the issue number and title (%r)" % prompt)
+    check("the bug is real and needs a fix" in prompt,
+          "the captured prompt carries the issue body")
+    check("requirements/thing.feature" in prompt,
+          "the captured prompt names the changed requirement file")
+    check("a new scenario" in prompt,
+          "the captured prompt carries the delta text the run produced")
+    check(caps[0]["files"] == ["plans/7.md"],
+          "the plan file is the only file expanded into the pi invocation (%r)" % caps[0]["files"])
+
+
+def test_an_empty_issue_body_renders_the_explicit_no_change_line():
+    """implement.feature::The implement stage carries the full issue description alongside the requirement changes
+
+    Given a bug-labelled run with no requirement change and an empty issue body
+    When the stage builds pi's context
+    Then the empty body renders as the explicit empty-body fallback
+    And a silently empty requirement-changes block is never rendered"""
+    steps = ["step one", "step two"]  # below the fastmode threshold
+    runner, fakegit, fakegh = _runner(
+        prestate={"IS_BUG": "true", "ISSUE_BODY": ""},
+        files={
+            "README.md": "# target\n",
+            "plans/7.md": _plan(steps),
+            "requirements/thing.feature":
+                "Feature: thing\n\n  Scenario: the thing works\n",
+        })
+    stage10 = stage_module("stage10_implement")
+    os.environ["CW_PI_CAPTURE_DIR"] = runner.tmp
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "worked every step",
+         "write": {"plans/7.md": _plan(steps, done=2)},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    try:
+        rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    finally:
+        os.environ.pop("CW_PI_CAPTURE_DIR", None)
+        runner.stop()
+    check_eq(rc, 0)
+    import json
+    caps = [json.loads(l) for l in open(os.path.join(runner.tmp,
+                                                      "cwpi-captures.jsonl"),
+                                         encoding="utf-8")]
+    prompt = caps[0]["prompt"]
+    check("(the issue body is empty)" in prompt,
+          "the empty body renders the explicit fallback")
+    check("(no requirement changes" in prompt,
+          "the block renders the explicit no-change line (%r)" % prompt)
+    check("(none)" in prompt,
+          "the changed-file list renders its explicit empty line")

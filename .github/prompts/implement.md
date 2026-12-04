@@ -3,6 +3,23 @@
 You are the implementation stage of the code-weaver factory. Implement the
 plan handed to you as your files.
 
+## The issue
+
+- number: {{ISSUE_NUMBER}}
+- title: {{ISSUE_TITLE}}
+
+The issue body:
+
+{{ISSUE_BODY}}
+
+## Requirement changes (if any)
+
+{{REQUIREMENT_CHANGES}}
+
+Changed requirement files:
+
+{{CHANGED_FILES}}
+
 ## The plan (your files)
 
 The current issue's plan is attached in full:

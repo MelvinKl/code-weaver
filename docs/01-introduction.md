@@ -9,7 +9,7 @@ stays a human decision.
 ## The requirements oracle
 
 The factory's own requirements — the Gherkin scenarios it holds itself to —
-live in `requirements/`: **18 feature files** holding **221 scenarios**,
+live in `requirements/`: **18 feature files** holding **222 scenarios**,
 structured by topic (each feature file owns a topic, so a search for a topic
 targets that topic's files, not every Gherkin file). Every scenario is wired
 into the test suite under `tests/` and runs as an executable acceptance test
@@ -70,3 +70,11 @@ via `make test`. The README states these same counts.
 ## AI activity
 
 - run for issue 222: result **success**; usage input tokens: 27635 · output tokens: 5578 · total cost: $1.6837
+
+## AI activity
+
+- run for issue 225: result **failure** — the run stopped at extract: model kept returning empty output — the bounded retry tolerance (2) is exhausted — pi stderr: 500: {"message":"unspecific error: upstream command exited prematurely","type":"server_error","param":null,"code":"internal_error"}; usage input tokens: 165 · output tokens: 29 · total cost: $0.0071
+
+## AI activity
+
+- run for issue 225: result **success**; usage input tokens: 19960 · output tokens: 7796 · total cost: $1.8960

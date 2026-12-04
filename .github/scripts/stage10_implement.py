@@ -36,6 +36,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cwlib import gherkinx
 from cwlib import gitx
 from cwlib import logx
 from cwlib import pi
@@ -138,6 +139,17 @@ def work(resolved, plan, all_steps):
     else is referenced by path. Owner-only / not-code steps are never handed
     to pi."""
     issue_number = state.read("ISSUE_NUMBER", "")
+    issue_title = state.read("ISSUE_TITLE", "")
+    issue_body = state.read("ISSUE_BODY", "") or "(the issue body is empty)"
+    baseline = state.read("BASELINE_REF", "HEAD")
+    changed_files, deltas = gherkinx.changed_oracle_files(baseline)
+    delta_text = "\n".join(d for d in deltas if d.strip())
+    requirement_changes = (delta_text.strip() or
+                           "(no requirement changes — this is a bug-labelled "
+                           "run; the issue above is what the implementation "
+                           "must cover)")
+    changed_files_text = ("\n".join("- " + f for f in changed_files)
+                          or "(none)")
     req_dir = resolved["requirements-dir"].rstrip("/")
     doc_dir = resolved["doc-dir"].rstrip("/")
     threshold = int(resolved["fastmode-threshold"] or 5)
@@ -170,6 +182,10 @@ def work(resolved, plan, all_steps):
         )
     prompt = prompts.render("implement", {
         "ISSUE_NUMBER": issue_number,
+        "ISSUE_TITLE": issue_title,
+        "ISSUE_BODY": issue_body,
+        "REQUIREMENT_CHANGES": requirement_changes,
+        "CHANGED_FILES": changed_files_text,
         "PLAN_FILE": plan["path"],
         "PLAN_FILE_CONTENT": plan["text"],
         "SYSTEM_PROMPT_CONTENT": prompts.SYSTEM_PROMPT,

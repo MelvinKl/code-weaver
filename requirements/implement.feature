@@ -175,3 +175,10 @@ Feature: Implementation
     When the implement stage runs
     Then the stage fails with a clear message naming the owner-only step
     And the loop does not spin to the iteration cap on that step
+
+  @implement
+  Scenario: The implement stage carries the full issue description alongside the requirement changes
+    Given a bug-labelled run whose extraction stage was skipped and whose delta may carry no requirement change
+    When the implementation stage builds pi's context
+    Then the instructions carry the issue — its number, title and body — as what the implementation must cover
+    And any requirement changes the run produced are carried alongside the issue description
