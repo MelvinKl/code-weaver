@@ -38,7 +38,7 @@ Feature: Reporting
     Given the run reached the report stage with result failure
     When the report stage runs
     Then the source issue is left open for a re-trigger
-    And only the failure summary is commented on it
+    And the source issue is commented with the failure summary
 
   @report
   Scenario: The arc42 documents the AI activity

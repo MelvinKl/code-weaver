@@ -35,6 +35,8 @@ SETTINGS = {
     "auto-update": ("true", "run the update stage", False),
     "factory-ref": ("", "(legacy) the called version ref, relayed by the consumer", False),
     "deps-install-cmd": ("", "the target-declared step that installs the project's dependencies", False),
+    "deps-upgrade-break-system-packages": ("false", "run the pip ecosystem upgrade against the system interpreter with --break-system-packages (explicit opt-in)", False),
+    "deps-upgrade-fail-on-error": ("false", "fail the run when the ecosystem upgrade cannot install (explicit opt-in)", False),
 }
 
 # The headroom the stage's non-call work (checkout, state relay, commit and

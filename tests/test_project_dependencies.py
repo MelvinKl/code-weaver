@@ -25,23 +25,48 @@ _UPGRADE_COMMANDS = {
 }
 
 
+def _is_upgrade_call(cmd):
+    """Whether a recorded command is an ecosystem-upgrade invocation (or the
+    venv machinery around one) the fake must record-and-ignore, so the
+    suite never reaches a package index. Matches the bare pip opt-in form
+    (--break-system-packages appended), the venv-prefixed pip forms and the
+    venv creation itself."""
+    if cmd in _UPGRADE_COMMANDS:
+        return True
+    if " --break-system-packages" in cmd and cmd.startswith("pip install"):
+        return True
+    if " -m venv " in cmd:
+        return True
+    if ".venv-deps-upgrade/bin/pip install" in cmd:
+        return True
+    return False
+
+
 class _SelectiveFakeSubprocess(object):
     """The subprocess seam for the stage: records every command, runs the
     declared install steps for real, and answers the ecosystem upgrade
-    commands with a success result (the suite never reaches a package index)."""
+    commands with a success result (the suite never reaches a package
+    index). `fail` forces the matching commands to exit non-zero."""
 
     DEVNULL = None
     PIPE = "pipe"
     STDOUT = "stdout"
 
-    def __init__(self):
+    def __init__(self, fail=()):
         self.calls = []
+        self.fail = tuple(fail)
         self._real_run = subprocess.run
 
     def run(self, argv, *a, **kw):
-        cmd = argv[2] if len(argv) >= 3 and argv[0] == "bash" else str(argv)
+        cmd = argv[2] if len(argv) >= 3 and argv[0] == "bash" else " ".join(str(x) for x in argv)
         self.calls.append(cmd)
-        if cmd in _UPGRADE_COMMANDS:
+        if any(p in cmd for p in self.fail):
+            class _Completed(object):
+                returncode = 1
+                stdout = b""
+                stderr = b"forced failure"
+            return _Completed()
+        if _is_upgrade_call(cmd):
             class _Completed(object):
                 returncode = 0
                 stdout = b""
@@ -59,13 +84,13 @@ class _SelectiveFakeSubprocess(object):
         return self._real_run(argv, *a, **kw)
 
 
-def _run_deps(prestate=None, inputs=None, workspace_files=None, secrets=None):
+def _run_deps(prestate=None, inputs=None, workspace_files=None, secrets=None, fail=()):
     runner = FakeRunner(secrets=secrets or {"GH_TOKEN": "tok"},
                         prestate=prestate or {}, inputs=inputs or {},
                         files=workspace_files or {})
     runner.start()
     stage9 = stage_module("stage9_dependency_upgrade")
-    fake_sub = _SelectiveFakeSubprocess()
+    fake_sub = _SelectiveFakeSubprocess(fail=fail)
     sub_patch = monkeypatch(stage9, "subprocess", fake_sub)
     sub_patch.__enter__()
     fakegit = FakeGit(runner.workspace,
@@ -206,10 +231,12 @@ def test_upgrade_moves_pins_via_the_detected_manifest():
         inputs={"deps-install-cmd": "echo install-ran >> .cw-deps-marker"},
         workspace_files={"requirements.txt": "lib==1.0\n"})
     check_eq(rc, 0, "the run proceeds")
-    check("pip install --upgrade -r requirements.txt" in fake_sub.calls,
+    check(any(".venv-deps-upgrade/bin/pip install --upgrade -r requirements.txt" in c
+              for c in fake_sub.calls),
           "the stage invokes the requirements.txt upgrade machinery against the detected manifest")
     # the upgrade runs before the declared install step is re-run against the upgraded pins
-    upgrade_idx = fake_sub.calls.index("pip install --upgrade -r requirements.txt")
+    upgrade_idx = next(i for i, c in enumerate(fake_sub.calls)
+                       if ".venv-deps-upgrade/bin/pip install --upgrade -r requirements.txt" in c)
     install_rereun_idx = len(fake_sub.calls) - 1 - list(reversed(fake_sub.calls)).index(
         "echo install-ran >> .cw-deps-marker")
     check(upgrade_idx < install_rereun_idx,
@@ -235,7 +262,7 @@ def test_no_pins_stays_a_no_op():
                   "BASELINE_REF": "main", "EXT_ENV_DECLARED": "false"},
         workspace_files={"README.md": "no pins here\n"})
     check_eq(rc, 0, "the run proceeds — the stage is a no-op")
-    check(not any(cmd in _UPGRADE_COMMANDS for cmd in fake_sub.calls),
+    check(not any(_is_upgrade_call(cmd) for cmd in fake_sub.calls),
           "no upgrade machinery runs for a project that pins nothing")
     check(runner.read_state("DEPS_UPGRADED") is None,
           "DEPS_UPGRADED is left unset — a project that pins nothing stays a no-op")
@@ -283,3 +310,126 @@ def test_readme_and_docs_describe_the_upgrade_stage():
           "the README shows how a target turns the stage off")
     d = doc("11-deployment")
     check("dependency-upgrade" in d, "the arc42 documentation describes the same stage")
+
+
+def test_venv_by_default_never_bare_pip():
+    """project-dependencies.feature::The stage does not invoke pip against a PEP 668 externally-managed system Python without an explicit opt-in
+
+    A Python target project with a pyproject.toml — on a PEP 668-managed
+    runner or not — gets the ecosystem upgrade inside a disposable venv in
+    the workspace, never as a bare pip against the system interpreter."""
+    runner, gh, fakegit, rc, fake_sub = _run_deps(
+        prestate={"ISSUE_NUMBER": "7", "AI_BRANCH": "ai/code-weaver/7",
+                  "BASELINE_REF": "main", "EXT_ENV_DECLARED": "false"},
+        workspace_files={"pyproject.toml": "[project]\nname = 'x'\n"})
+    check_eq(rc, 0, "the run proceeds")
+    check(not any(c == "pip install --upgrade -e ." for c in fake_sub.calls),
+          "no bare pip against the system interpreter without an explicit opt-in")
+    check(any("-m venv" in c and ".venv-deps-upgrade" in c for c in fake_sub.calls),
+          "the stage creates a disposable venv in the workspace")
+    check(any(c.endswith(".venv-deps-upgrade/bin/pip install --upgrade -e .")
+              for c in fake_sub.calls),
+          "the pip upgrade runs inside the venv")
+    check(not os.path.exists(os.path.join(runner.workspace, ".venv-deps-upgrade")),
+          "the disposable venv is removed at stage end — no venv leaks into the working tree")
+    check_eq(runner.read_state("DEPS_UPGRADED"), "true",
+             "the upgrade ran — every attempted command succeeded")
+
+
+def test_break_system_packages_opt_in():
+    """project-dependencies.feature::The stage does not invoke pip against a PEP 668 externally-managed system Python without an explicit opt-in
+
+    A target that explicitly opts in gets the bare pip upgrade against the
+    system interpreter with --break-system-packages appended — and no venv."""
+    runner, gh, fakegit, rc, fake_sub = _run_deps(
+        prestate={"ISSUE_NUMBER": "7", "AI_BRANCH": "ai/code-weaver/7",
+                  "BASELINE_REF": "main", "EXT_ENV_DECLARED": "false"},
+        inputs={"deps-upgrade-break-system-packages": "true"},
+        workspace_files={"pyproject.toml": "[project]\nname = 'x'\n"})
+    check_eq(rc, 0, "the run proceeds")
+    check(any(c == "pip install --upgrade -e . --break-system-packages"
+              for c in fake_sub.calls),
+          "the explicit opt-in runs bare pip with --break-system-packages appended")
+    check(not any(".venv-deps-upgrade" in c for c in fake_sub.calls),
+          "no venv is created under the opt-in")
+    check_eq(runner.read_state("DEPS_UPGRADED"), "true",
+             "the upgrade ran — every attempted command succeeded")
+
+
+def test_no_install_environment_degrades_and_continues():
+    """project-dependencies.feature::A Python target with no declared dependency-install step proceeds through the run when the ecosystem upgrade cannot install
+
+    With no declared deps-install-cmd and the venv pip forced to fail, the
+    stage logs the degradation, leaves the pins put, records
+    DEPS_UPGRADED=false and completes — the run continues past stage 9."""
+    runner, gh, fakegit, rc, fake_sub = _run_deps(
+        prestate={"ISSUE_NUMBER": "7", "AI_BRANCH": "ai/code-weaver/7",
+                  "BASELINE_REF": "main", "EXT_ENV_DECLARED": "false"},
+        workspace_files={"pyproject.toml": "[project]\nname = 'x'\n"},
+        fail=[".venv-deps-upgrade/bin/pip install"])
+    check_eq(rc, 0, "the stage does not fail the run — the degrade is non-fatal")
+    check_eq(runner.read_state("STAGE_DEPENDENCY-UPGRADE_STATUS"), "complete",
+             "the stage completes — the run continues past stage 9")
+    check(runner.read_state("DEPS_INSTALL_DECLARED") is None,
+          "no declared dependency-install step ran")
+    check_eq(runner.read_state("DEPS_UPGRADED"), "false",
+             "DEPS_UPGRADED records that the pins did not move")
+    log = runner.read_state("stage-log-dependency-upgrade", "")
+    check("the ecosystem upgrade could not install into this runner's environment" in log,
+          "the degradation is logged")
+
+
+def test_venv_creation_failure_degrades_and_continues():
+    """project-dependencies.feature::A Python target with no declared dependency-install step proceeds through the run when the ecosystem upgrade cannot install
+
+    When venv creation itself fails, the pip-kind upgrade commands are
+    skipped, the degradation is logged, and the run continues."""
+    runner, gh, fakegit, rc, fake_sub = _run_deps(
+        prestate={"ISSUE_NUMBER": "7", "AI_BRANCH": "ai/code-weaver/7",
+                  "BASELINE_REF": "main", "EXT_ENV_DECLARED": "false"},
+        workspace_files={"pyproject.toml": "[project]\nname = 'x'\n"},
+        fail=[" -m venv "])
+    check_eq(rc, 0, "the stage does not fail the run — the degrade is non-fatal")
+    check(not any(".venv-deps-upgrade/bin/pip install" in c for c in fake_sub.calls),
+          "the pip-kind upgrade commands are skipped")
+    check_eq(runner.read_state("DEPS_UPGRADED"), "false",
+             "DEPS_UPGRADED records that the pins did not move")
+    log = runner.read_state("stage-log-dependency-upgrade", "")
+    check("the ecosystem upgrade could not install into this runner's environment" in log,
+          "the degradation is logged")
+
+
+def test_fail_on_error_opt_in_hard_fails():
+    """project-dependencies.feature::The stage does not hard-fail the run on a runner that cannot perform the ecosystem upgrade
+
+    A target that opts into deps-upgrade-fail-on-error gets the current
+    hard-fail behaviour — the run fails at stage 9 — and only that mode."""
+    runner, gh, fakegit, rc, fake_sub = _run_deps(
+        prestate={"ISSUE_NUMBER": "7", "AI_BRANCH": "ai/code-weaver/7",
+                  "BASELINE_REF": "main", "EXT_ENV_DECLARED": "false"},
+        inputs={"deps-upgrade-fail-on-error": "true"},
+        workspace_files={"pyproject.toml": "[project]\nname = 'x'\n"},
+        fail=[".venv-deps-upgrade/bin/pip install"])
+    check_eq(rc, 1, "a target that opts into the hard-fail mode fails the run")
+    check_eq(runner.read_state("STAGE_DEPENDENCY-UPGRADE_STATUS"), "failed",
+             "the stage status is failed — the run stops at stage 9")
+
+
+def test_requirements_txt_venv_case():
+    """project-dependencies.feature::The PEP 668 failure path is covered by tests
+
+    A requirements.txt workspace gets the venv pip invocation for the
+    requirements upgrade — the -r requirements.txt form, not the -e . form."""
+    runner, gh, fakegit, rc, fake_sub = _run_deps(
+        prestate={"ISSUE_NUMBER": "7", "AI_BRANCH": "ai/code-weaver/7",
+                  "BASELINE_REF": "main", "EXT_ENV_DECLARED": "false"},
+        workspace_files={"requirements.txt": "lib==1.0\n"})
+    check_eq(rc, 0, "the run proceeds")
+    check(any(c.endswith(".venv-deps-upgrade/bin/pip install --upgrade -r requirements.txt")
+              for c in fake_sub.calls),
+          "the requirements.txt upgrade runs inside the venv (the -r form)")
+    check(not any(c.endswith(".venv-deps-upgrade/bin/pip install --upgrade -e .")
+                  for c in fake_sub.calls),
+          "the pyproject.toml -e . form does not appear (absent manifest)")
+    check_eq(runner.read_state("DEPS_UPGRADED"), "true",
+             "the upgrade ran — every attempted command succeeded")

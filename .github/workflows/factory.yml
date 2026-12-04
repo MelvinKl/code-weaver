@@ -88,6 +88,14 @@ on:
         description: The target-declared step that installs the project's dependencies
         default: ""
         type: string
+      deps-upgrade-break-system-packages:
+        description: Run the pip ecosystem upgrade against the system interpreter with --break-system-packages (explicit opt-in)
+        default: "false"
+        type: string
+      deps-upgrade-fail-on-error:
+        description: Fail the run when the ecosystem upgrade cannot install (explicit opt-in)
+        default: "false"
+        type: string
       runner:
         description: The runner every stage job runs on — the default is the
           GitHub-hosted image; a consumer whose backend lives on a private
@@ -136,6 +144,8 @@ env:
   CW_AUTO_UPDATE: ${{ inputs.auto-update }}
   CW_FACTORY_REF: ${{ inputs.factory-ref }}
   CW_DEPS_INSTALL_CMD: ${{ inputs.deps-install-cmd }}
+  CW_DEPS_UPGRADE_BREAK_SYSTEM_PACKAGES: ${{ inputs.deps-upgrade-break-system-packages }}
+  CW_DEPS_UPGRADE_FAIL_ON_ERROR: ${{ inputs.deps-upgrade-fail-on-error }}
   CW_EXTRA_INSTRUCTIONS: ${{ secrets.CW_EXTRA_INSTRUCTIONS }}
 
 jobs:

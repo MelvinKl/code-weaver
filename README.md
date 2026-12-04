@@ -29,7 +29,7 @@ reports what it did and what it cost. Merging stays a human decision.
 | 6 | update-check | The shared guard for the update stage |
 | 7 | plan | Writes one Jira-ticket-style plan per issue at `plans/<issue>.md`: the planner is told which requirement files changed and what those changes are; the plan covers every changed requirement as an ordered, atomic Steps checklist; it may return without creating the plan file when there is nothing to do |
 | 8 | plan-check | The shared guard: only the issue's own plan file may have changed |
-| 9 | dependency-upgrade | Upgrades the target project's pinned dependencies to the latest versions through the project's own dependency machinery — the ecosystem's own upgrade command per detected manifest (pip/npm/go/bundle/pipenv/setup.py) — then re-runs the target-declared dependency-install step so the environment is installed against the upgraded pins, before the implementation stage; the project's functionality is verified later by the test-and-review stage's suite run (default on — configurable off) |
+| 9 | dependency-upgrade | Upgrades the target project's pinned dependencies to the latest versions through the project's own dependency machinery — the ecosystem's own upgrade command per detected manifest (pip/npm/go/bundle/pipenv/setup.py), pip-kind commands run inside a disposable venv in the workspace rather than a bare pip against the system interpreter — then re-runs the target-declared dependency-install step so the environment is installed against the upgraded pins, before the implementation stage; the project's functionality is verified later by the test-and-review stage's suite run (default on — configurable off) |
 | 10 | implement | Works the plan one step at a time — or all steps in a single iteration where the plan's open step count is below the fastmode threshold — committing and pushing after each completed step (fastmode iterations included), even when a later step fails; steps explicitly marked owner-only or not-code are excluded from the loop instead of being handed to pi, and a run whose only remaining open step is owner-only fails fast with a clear message rather than spinning to the cap; generates tests that cite the Gherkin scenario they arose from, keeps the arc42 docs complete and the README current; never edits requirements |
 | 11 | implement-check | The shared guard, running inverted-allow: the requirements dir and the plan dir are the denied set, with exactly the current issue's plan file and pycache re-allowed |
 | 12 | test-and-review | Runs the target's suite (`make test`) — every Gherkin scenario under the requirements dir is wired into the suite — and pi marks each scenario of the changed feature files fulfilled or unfulfilled; a self-correcting fix loop (bounded by `max-loops`) fixes and re-reviews until zero problems remain |
@@ -63,6 +63,8 @@ files.
 | `dependency-upgrade` | `true` | Run the dependency-upgrade stage |
 | `auto-update` | `true` | Run the update stage |
 | `deps-install-cmd` | — | The target-declared step that installs the project's dependencies |
+| `deps-upgrade-break-system-packages` | `false` | Run the pip ecosystem upgrade against the system interpreter with `--break-system-packages` (explicit opt-in — off by default; the pip-kind upgrade runs inside a disposable venv in the workspace instead) |
+| `deps-upgrade-fail-on-error` | `false` | Fail the run when the ecosystem upgrade cannot install (explicit opt-in — off by default; a failing upgrade degrades non-fatally — the pins are left put and the run continues) |
 
 The optional `CW_EXTRA_INSTRUCTIONS` env var may be set to append a value
 at the end of every instruction prompt the factory renders. When unset, no
@@ -112,8 +114,27 @@ for `go.mod`, `bundle update` for `Gemfile`, `pipenv update` for `Pipfile`,
 target-declared dependency-install step so the environment is installed against
 the upgraded pins, runs before the implementation stage, and is on by default —
 a target turns it off by setting `dependency-upgrade: "false"` in its consumer workflow.
-The project's functionality is verified later, by the test-and-review stage's
-suite run against the installed dependencies.
+
+The pip-kind commands (`requirements.txt`, `pyproject.toml`/`setup.py`) never
+run as a bare pip against the system interpreter by default: the stage creates
+a disposable venv in the workspace (`.venv-deps-upgrade`) and runs the pip
+command inside it (e.g. `<workspace>/.venv-deps-upgrade/bin/pip install --upgrade -e .`),
+removing the venv at stage end. A bare pip invocation against the system
+interpreter happens only with an explicit opt-in —
+`deps-upgrade-break-system-packages: "true"` — which appends
+`--break-system-packages`. Other ecosystems (npm/yarn/pnpm, go, bundle, pipenv)
+run exactly as today.
+
+A failing ecosystem upgrade never fails the run by default: the stage logs the
+degradation ("the ecosystem upgrade could not install into this runner's
+environment — the pins are left put"), records `DEPS_UPGRADED=false`, and
+continues — the implementation stage runs as today. `DEPS_UPGRADED=true` is
+recorded only when every attempted command succeeded. A target that wants the
+pre-degradation hard-fail behaviour explicitly opts in with
+`deps-upgrade-fail-on-error: "true"`, which restores the run stopping at
+stage 9. The target-declared `deps-install-cmd` re-run after the upgrade is
+unchanged and remains fatal. The project's functionality is verified later, by
+the test-and-review stage's suite run against the installed dependencies.
 
 ## Consume it (by ref)
 
@@ -160,7 +181,7 @@ a GitHub secret — never in the repo.
 ## The requirements oracle
 
 The factory's own requirements — the Gherkin scenarios it holds itself to —
-live in `requirements/`: **18 feature files** holding **217 scenarios**,
+live in `requirements/`: **18 feature files** holding **221 scenarios**,
 structured by topic (each feature file owns a topic). Every scenario is
 wired into the test suite under `tests/` and runs as an executable
 acceptance test via `make test`. The arc42 chapters under `docs/` describe

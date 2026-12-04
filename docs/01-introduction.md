@@ -9,7 +9,7 @@ stays a human decision.
 ## The requirements oracle
 
 The factory's own requirements — the Gherkin scenarios it holds itself to —
-live in `requirements/`: **18 feature files** holding **217 scenarios**,
+live in `requirements/`: **18 feature files** holding **221 scenarios**,
 structured by topic (each feature file owns a topic, so a search for a topic
 targets that topic's files, not every Gherkin file). Every scenario is wired
 into the test suite under `tests/` and runs as an executable acceptance test
@@ -66,3 +66,7 @@ via `make test`. The README states these same counts.
 ## AI activity
 
 - run for issue 218: result **success**; usage input tokens: 29991 · output tokens: 5236 · total cost: $1.5762
+
+## AI activity
+
+- run for issue 222: result **success**; usage input tokens: 27635 · output tokens: 5578 · total cost: $1.6837

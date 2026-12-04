@@ -48,6 +48,20 @@ upgrade command for each detected pin manifest (pip/npm/go/bundle/pipenv/
 setup.py), then re-runs the target-declared dependency-install step so the
 environment is installed against the upgraded pins.
 
+The pip-kind commands (`requirements.txt`, `pyproject.toml`/`setup.py`) never
+run as a bare pip against the system interpreter by default: the stage creates
+a disposable venv in the workspace (`.venv-deps-upgrade`) and runs the pip
+command inside it, removing the venv at stage end. A bare pip invocation
+against the system interpreter happens only with an explicit opt-in —
+`deps-upgrade-break-system-packages: "true"` — which appends
+`--break-system-packages`. A failing ecosystem upgrade never fails the run by
+default: the stage logs the degradation and leaves the pins put, records
+`DEPS_UPGRADED=false`, and continues past the stage; `DEPS_UPGRADED=true` is
+recorded only when every attempted command succeeded. A target that wants the
+hard-fail behaviour explicitly opts in with `deps-upgrade-fail-on-error:
+"true"`, which stops the run at stage 9. The target-declared
+`deps-install-cmd` re-run after the upgrade is unchanged and remains fatal.
+
 ## The runtime tree and the release flow
 
 The factory code lives in this repo and is referenced by ref: the reusable

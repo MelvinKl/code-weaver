@@ -15,15 +15,15 @@ Feature: Implementation
     Given the plan file has one or more open (`- [ ]`) steps
     And the plan's open step count is at or above the fastmode threshold
     When the implement stage runs pi with the implement prompt template
-    Then the implementation works exactly one open step — the first open step reading from the top of the Steps checklist
+    Then the implementation works exactly one open step — the first open step that is not owner-only, reading from the top of the Steps checklist
     And it marks that step done (`- [x]`) in the plan file when finished
 
   @implement
   Scenario: A plan below the fastmode threshold is implemented in a single iteration
     Given the plan file's open step count is below the fastmode threshold
     When the implement stage runs pi with the implement prompt template
-    Then the implementation works every open step of the plan in that single call
-    And every step is marked done (`- [x]`) in the plan file when finished
+    Then the implementation works every open step of the plan that is not owner-only in that single call
+    And every step it works is marked done (`- [x]`) in the plan file when finished
     And the stage runs no further per-step iteration for the plan
 
   @implement

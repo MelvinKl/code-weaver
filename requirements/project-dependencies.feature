@@ -58,3 +58,34 @@ Feature: A target can add the pipeline step that installs the project's dependen
     And the dependency-upgrade setting is on
     When the dependency-upgrade stage runs
     Then the project's pinned dependencies are moved to the latest versions available through the project's own dependency machinery
+
+  @issue-222 @dependencies
+  Scenario: The stage does not invoke pip against a PEP 668 externally-managed system Python without an explicit opt-in
+    Given a Python target project with a pyproject.toml or setup.py
+    And the runner's system Python is PEP 668 externally-managed
+    When the dependency-upgrade stage runs its ecosystem upgrade
+    Then the stage does not invoke a bare pip upgrade against the system interpreter
+    And the upgrade runs inside an environment the stage can install into — a disposable venv in the workspace —
+    And a pip invocation against the system interpreter happens only with an explicit opt-in (--break-system-packages or equivalent)
+
+  @issue-222 @dependencies
+  Scenario: A Python target with no declared dependency-install step proceeds through the run when the ecosystem upgrade cannot install
+    Given a Python target project that declares no dependency-install step
+    And no writable install environment exists for the ecosystem upgrade
+    When the dependency-upgrade stage runs
+    Then the stage degrades non-fatally, leaving the pins left put
+    And the run continues past the dependency-upgrade stage, the implementation stage runs
+
+  @issue-222 @dependencies
+  Scenario: The stage does not hard-fail the run on a runner that cannot perform the ecosystem upgrade
+    Given the ecosystem upgrade cannot succeed on the runner the run is on
+    When the dependency-upgrade stage runs
+    Then the stage logs the degradation and the run continues past the dependency-upgrade stage
+    And the run fails only when the target explicitly opted into a hard-fail mode
+
+  @issue-222 @dependencies
+  Scenario: The PEP 668 failure path is covered by tests
+    Given the dependency-upgrade stage and its PEP 668 path — an ecosystem upgrade that cannot install into the system interpreter
+    When the stage's tests are read
+    Then the PEP 668 path is covered by tests alongside the existing project-dependencies tests
+    And the failure is tolerated and logged, not allowed to fail the run
