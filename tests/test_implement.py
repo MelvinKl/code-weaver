@@ -1191,3 +1191,128 @@ def test_an_empty_issue_body_renders_the_explicit_no_change_line():
           "the block renders the explicit no-change line (%r)" % prompt)
     check("(none)" in prompt,
           "the changed-file list renders its explicit empty line")
+
+
+def test_the_owner_only_classifier_recognizes_requirements_stage_only_phrasing():
+    """implement.feature::A requirements-stage-only step is excluded from the implement loop
+
+    Given a step the implementation stage must never take because it is requirements-stage-only
+    When the implement stage classifies the step
+    Then the requirements-stage-only step is recognized as owner-only (the phrasing plans actually carry)
+    And the explicit owner-only marker convention still recognizes its markers"""
+    stage10 = stage_module("stage10_implement")
+    # the exact step text that stalled the two live runs
+    ih_step = ("Update requirements/delivery.feature (requirements stage only — "
+               "the implementation stage must not edit requirements/; left open "
+               "for the requirements owner) — rewrite the two scenarios")
+    ca_step = ("Extend the oracle (`requirements/stages.feature`) and add the new "
+               "scenarios. The oracle scenarios themselves were NOT added because "
+               "`requirements/` is off-limits to implementation; Re-open this step "
+               "when `requirements/` may be extended.")
+    check(stage10._owner_only(ih_step),
+          "the requirements-stage-only phrasing (requirements stage only / left open "
+          "for the requirements owner) is recognized as owner-only (%r)" % ih_step)
+    check(stage10._owner_only(ca_step),
+          "the off-limits-to-implementation phrasing is recognized as owner-only (%r)" % ca_step)
+    # the existing marker convention still recognizes its markers
+    check(stage10._owner_only("install + smoke (owner-only)"),
+          "the explicit (owner-only) marker is still recognized")
+    check(stage10._owner_only("install + smoke (owner performs this)"),
+          "the owner-performs marker is still recognized")
+    check(stage10._owner_only("install + smoke (not applicable)"),
+          "the not-applicable marker is still recognized")
+    check(stage10._owner_only("install + smoke (deferred)"),
+          "the deferred marker is still recognized")
+    # a workable step is not misclassified
+    check(not stage10._owner_only("add src/thing.py implementing the thing"),
+          "a workable step is not misclassified as owner-only")
+    check(not stage10._owner_only("add the tests covering the delivery scenarios"),
+          "a step mentioning requirements/ as context is still not owner-only")
+
+
+def test_a_requirements_stage_only_step_fails_the_stage_fast():
+    """implement.feature::A requirements-stage-only step is excluded from the implement loop
+
+    Given the plan file's only remaining open step is a requirements-stage-only step
+    When the implement stage runs
+    Then the stage fails with a clear message naming the requirements-stage-only step
+    And the loop does not spin to the iteration cap on that step"""
+    requirements_step = ("Update requirements/delivery.feature (requirements stage only — "
+                         "the implementation stage must not edit requirements/; left open "
+                         "for the requirements owner) — rewrite the two scenarios")
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": _plan(["step one", requirements_step], done=1),
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "should not be called",
+         "usage": {"input_tokens": 1, "output_tokens": 0}},
+    ])
+    rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    runner.stop()
+    check(rc != 0, "the stage fails — the only remaining open step is requirements-stage-only")
+    check_eq(scripted.calls(), 0,
+             "no pi call is spent — the requirements-stage-only step is never handed to pi")
+    reason = runner.read_state("STAGE_IMPLEMENT_REASON", "")
+    check("requirements stage only" in reason,
+          "the failure names the requirements-stage-only step (%r)" % reason)
+    check("the implement loop reached its cap" not in reason,
+          "the loop does not spin to the iteration cap on the requirements-stage-only step (%r)" % reason)
+    log = runner.read_state("stage-log-implement", "")
+    check("skipping owner-only step" in log,
+          "the requirements-stage-only step is logged as skipped (%r)" % log)
+    check("requirements stage only" in log,
+          "the log line names the requirements-stage-only step (%r)" % log)
+
+
+def test_a_requirements_stage_only_step_is_skipped_while_workable_steps_remain():
+    """implement.feature::A requirements-stage-only step is excluded from the implement loop
+
+    Given the plan file's open steps include a workable step and a requirements-stage-only step
+    When the implement stage runs
+    Then the requirements-stage-only step is not handed to pi
+    And the workable step is worked and marked done"""
+    requirements_step = ("Update requirements/delivery.feature (requirements stage only — "
+                         "the implementation stage must not edit requirements/; left open "
+                         "for the requirements owner) — rewrite the two scenarios")
+    plan_text = ("# 7 — make the thing\n\n## Steps\n\n"
+                 "- [ ] step one\n"
+                 "- [ ] %s\n" % requirements_step + "\n")
+    plan_done = ("# 7 — make the thing\n\n## Steps\n\n"
+                 "- [x] step one\n"
+                 "- [ ] %s\n" % requirements_step + "\n")
+    runner, fakegit, fakegh = _runner(files={
+        "README.md": "# target\n",
+        "plans/7.md": plan_text,
+        "requirements/thing.feature": "Feature: thing\n\n  Scenario: the thing works\n",
+    })
+    stage10 = stage_module("stage10_implement")
+    runner.write_state("CONFIG_FASTMODE-THRESHOLD", "1")
+    os.environ["CW_PI_CAPTURE_DIR"] = runner.tmp
+    scripted = ScriptedPi(runner.tmp)
+    scripted.spec(runner, [
+        {"exit": 0, "reply": "worked step one",
+         "write": {"src/s1.py": "S1 = 1\n", "plans/7.md": plan_done},
+         "usage": {"input_tokens": 4, "output_tokens": 4}},
+    ])
+    try:
+        rc = _run(runner, fakegit, fakegh, stage10, scripted)
+    finally:
+        os.environ.pop("CW_PI_CAPTURE_DIR", None)
+        runner.stop()
+    check(rc != 0, "the stage fails fast once only the requirements-stage-only step remains")
+    check_eq(scripted.calls(), 1,
+             "one pi call — the workable step only; the requirements-stage-only step is never handed to pi")
+    plan_after = _plan_at(runner)
+    check("- [x] step one" in plan_after, "the workable step is marked done")
+    check("- [ ] %s" % requirements_step in plan_after,
+          "the requirements-stage-only step is left open and never worked")
+    reason = runner.read_state("STAGE_IMPLEMENT_REASON", "")
+    check("the implement loop reached its cap" not in reason,
+          "the loop does not spin to the iteration cap on the requirements-stage-only step (%r)" % reason)
+    log = runner.read_state("stage-log-implement", "")
+    check("skipping owner-only step" in log,
+          "the requirements-stage-only step is skipped with a log line (%r)" % log)

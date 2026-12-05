@@ -35,6 +35,9 @@ architecture.
 - An ordered, atomic Steps checklist as checkboxes (`- [ ]`): the
   implementation works it one step at a time — or all steps in a single
   iteration where the plan is below the fastmode threshold.
+- Steps the implementation stage must never take (e.g. a requirements-stage
+  edit, an owner-only/not-code step) are marked `(owner-only)` — the
+  implementation stage skips them, so they never reach the fastmode loop.
 - For each step name the requirement(s) it fulfils, and list the file-level
   changes and the architecture slices the step touches.
 

@@ -177,6 +177,15 @@ Feature: Implementation
     And the loop does not spin to the iteration cap on that step
 
   @implement
+  Scenario: A requirements-stage-only step is excluded from the implement loop
+    Given the plan file's open steps include a step the implementation stage must never take because it is requirements-stage-only (e.g. "requirements stage only", "off-limits to implementation", "left open for the requirements owner")
+    When the implement stage runs
+    Then the requirements-stage-only step is not handed to pi
+    And the step is skipped with a clear log line
+    And the loop does not spin to the iteration cap on that step
+    And the stage fails fast naming the requirements-stage-only step once it is the only remaining open step
+
+  @implement
   Scenario: The implement stage carries the full issue description alongside the requirement changes
     Given a bug-labelled run whose extraction stage was skipped and whose delta may carry no requirement change
     When the implementation stage builds pi's context

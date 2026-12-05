@@ -23,8 +23,10 @@ branch (the tree is clean) commits nothing rather than crashing on the
 empty commit.
 
 Steps explicitly marked owner-only / not-code (e.g. "Owner performs this",
-"not-code", "not applicable", "deferred") are never handed to pi: they are
-skipped with a log line and are not the loop's retry target. A run whose
+"not-code", "not applicable", "deferred") and requirements-stage-only steps
+(e.g. "requirements stage only", "off-limits to implementation", "left open
+for the requirements owner") are never handed to pi: they are skipped with
+a log line and are not the loop's retry target. A run whose
 only remaining open steps are owner-only fails fast with a message naming
 the step, instead of spinning to the iteration cap. Every iteration —
 fastmode and per-step alike — commits and pushes its completed work, and
@@ -57,14 +59,30 @@ OWNER_STEP = re.compile(
     r"defer(?:red)?|not_code",
     re.IGNORECASE)
 
+# A step the implementation stage must never take because it is a
+# requirements-stage / owner work item, whatever the exact phrasing. Recognizes
+# the phrasing plans actually carry: a requirements-only step (e.g.
+# "requirements stage only", "requirements-only"), a step the implementation
+# stage must not edit, off-limits work and steps left for the requirements
+# owner (e.g. "left open for the requirements owner").
+REQUIREMENTS_OWNER_STEP = re.compile(
+    r"requirements[-/ ]stage[- ]only|requirements[-/ ]only|off[- ]limits|"
+    r"must not edit\s+requirements|not\s+(?:part of|editable by)\s+(?:the\s+)?implementation|"
+    r"left open for the requirements owner",
+    re.IGNORECASE)
+
 
 def _owner_only(step_text):
     """A step explicitly marked owner-only / not-code — one pi must never
     work. Matches the marker convention: owner-only, owner performs,
     not-code, not code, not applicable, not-applicable, not_code/n/a and
     defer/deferred, including a trailing (owner-only) / (not-code) /
-    (not-applicable) parenthetical."""
-    return bool(OWNER_STEP.search(step_text or ""))
+    (not-applicable) parenthetical, and the requirements-stage-only phrasing
+    (requirements stage only, requirements-only, must-not-edit-requirements,
+    off-limits, left open for the requirements owner) — a step the
+    implementation stage must never take, whatever its phrasing."""
+    text = step_text or ""
+    return bool(OWNER_STEP.search(text) or REQUIREMENTS_OWNER_STEP.search(text))
 
 
 def _steps_section(text):
