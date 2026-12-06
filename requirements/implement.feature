@@ -170,10 +170,11 @@ Feature: Implementation
     And the step does not become the loop's permanent retry target
 
   @implement
-  Scenario: A no-progress owner or not-applicable step fails the stage fast
+  Scenario: A no-progress owner or not-applicable step is deferred and the stage completes
     Given the plan file's only remaining open step is owner-only or not-applicable
     When the implement stage runs
-    Then the stage fails with a clear message naming the owner-only step
+    Then the stage completes with a clear log line naming the deferred step
+    And the owner-only step is not marked done, is never worked and stays open for the requirements owner
     And the loop does not spin to the iteration cap on that step
 
   @implement
@@ -183,7 +184,7 @@ Feature: Implementation
     Then the requirements-stage-only step is not handed to pi
     And the step is skipped with a clear log line
     And the loop does not spin to the iteration cap on that step
-    And the stage fails fast naming the requirements-stage-only step once it is the only remaining open step
+    And the stage completes with a clear log line naming the requirements-stage-only step once it is the only remaining open step
 
   @implement
   Scenario: The implement stage carries the full issue description alongside the requirement changes

@@ -14,7 +14,9 @@ directory is ever passed as an @-argument.
 Every completed implementation step is committed and pushed on the AI
 branch before the next step starts. The stage's completion log tracks the
 plan's steps: "step <done>/<total> of the plan done; <remaining> step(s)
-remain" — and no "stage complete" is printed while any step remains open.
+remain". A run whose only remaining open steps are owner-only defers them
+to the requirements owner and logs the step count before completing; the
+owner-only steps stay open in the plan file.
 
 Only the plan file's **Steps** checklist counts as the plan — the acceptance
 criteria (and any other checklist sections) carried by the same file are
@@ -27,8 +29,10 @@ Steps explicitly marked owner-only / not-code (e.g. "Owner performs this",
 (e.g. "requirements stage only", "off-limits to implementation", "left open
 for the requirements owner") are never handed to pi: they are skipped with
 a log line and are not the loop's retry target. A run whose
-only remaining open steps are owner-only fails fast with a message naming
-the step, instead of spinning to the iteration cap. Every iteration —
+only remaining open steps are owner-only defers them to the requirements
+owner and completes the stage rather than failing the run — the owner-only
+steps stay open in the plan file, and the stage completes instead of
+spinning to the iteration cap or failing the run. Every iteration —
 fastmode and per-step alike — commits and pushes its completed work, and
 the residual commit/push runs on the failure path too, so a nearly-done
 run never loses the work it completed before it failed.
@@ -283,26 +287,25 @@ def body(resolved):
                     "the implement loop reached its cap of %d iterations and the "
                     "plan still has open steps" % cap)
             # owner-only / not-code steps never reach pi: they are logged
-            # and skipped, and a run whose every remaining open step is
-            # owner-only fails fast naming the step instead of spinning to
-            # the cap
+            # and skipped, and are not the loop's retry target
             for s in plan.get("open_steps") or []:
                 if s.get("owner_only") and s["text"] not in skipped_logged:
                     logx.stage_log(STAGE, "skipping owner-only step "
-                                           "%r — not handed to pi" % s["text"])
+                                           "%r — not handed to pi; left open "
+                                           "for the requirements owner" % s["text"])
                     skipped_logged.add(s["text"])
             workable = _workable_open_steps(plan)
             if not workable:
-                owner_only = [s for s in plan.get("open_steps") or []
-                              if s.get("owner_only")]
-                if owner_only:
-                    raise stage.StageFailure(
-                        "the only remaining open step is owner-only and cannot "
-                        "be worked: '%s' — nothing else is left for pi to "
-                        "implement" % owner_only[0]["text"])
-                raise stage.StageFailure(
-                    "no workable open step remains — nothing is left for pi to "
-                    "implement")
+                # every remaining open step is owner-only / not-code /
+                # requirements-stage-only: defer the steps to the
+                # requirements owner and complete the stage rather than
+                # failing the whole run
+                step_log(plan)
+                logx.stage_log(
+                    STAGE, "no workable open step remains — the remaining open "
+                             "step(s) are owner-only and are left open for the "
+                             "requirements owner; the implement stage completes")
+                break
             # a plan below the fastmode threshold is implemented in a single
             # iteration; the stage runs no further per-step iteration for the plan
             if plan["total"] and plan["open"] < threshold:
