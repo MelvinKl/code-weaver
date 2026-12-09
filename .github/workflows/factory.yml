@@ -250,6 +250,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
       - name: Upload the stashed runtime tree
         if: always()
@@ -259,6 +260,7 @@ jobs:
           path: ${{ runner.temp }}/cw-runtime
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
 
       - name: Relay the trigger state into the job outputs
         shell: bash
@@ -358,6 +360,7 @@ jobs:
           path: ${{ runner.temp }}/cw-pi
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
       - name: Upload the cumulative run state
         if: always()
         uses: actions/upload-artifact@v7
@@ -366,6 +369,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
 
   extract:
@@ -453,6 +457,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
 
   extract-check:
@@ -540,6 +545,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
 
   update:
@@ -627,6 +633,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
 
   update-check:
@@ -714,6 +721,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
 
   plan:
@@ -801,6 +809,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
 
   plan-check:
@@ -888,6 +897,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
 
   dependency-upgrade:
@@ -975,6 +985,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
 
   implement:
@@ -1062,6 +1073,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
 
   implement-check:
@@ -1149,6 +1161,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
 
   test-review:
@@ -1236,6 +1249,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
 
   pr-open:
@@ -1326,6 +1340,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
 
   pr-gates:
@@ -1413,6 +1428,7 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
 
   report:
@@ -1509,4 +1525,5 @@ jobs:
           path: ${{ runner.temp }}/cw-state
           include-hidden-files: true
           if-no-files-found: warn
+          retention-days: 1
           overwrite: true
