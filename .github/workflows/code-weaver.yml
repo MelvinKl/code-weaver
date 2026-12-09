@@ -47,7 +47,7 @@ jobs:
       # rather than hidden inside the optional CW_EXT_ENV extension-env
       # provider: the model the run's pi calls use, and the identity the
       # run's commits carry. A run without these never reaches the commits.
-      llm-model: inkling-2-mini
+      llm-model: Qwen4-35B-A3B-B60
       git-author-name: Melvin Klein
       git-author-email: 70433111+MelvinKl@users.noreply.github.com
     secrets:
