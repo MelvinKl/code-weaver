@@ -350,10 +350,9 @@ def test_the_gate_rejects_a_consumer_passing_an_undeclared_argument():
         defects = rg.consumer_defects(tmp_factory)
         check(any("CW_NOPE" in d for d in defects),
               "the gate names the undeclared secrets: entry, got %r" % defects)
-        bad2 = consumer.replace(
-            "      llm-model: inkling-2-mini",
-            "      llm-model: inkling-2-mini\n      bogus-input-name: 1")
-        assert bad2 != consumer
+        bad2, n = re.subn(r"(\n\s*llm-model:[^\n]*)",
+                          r"\1\n      bogus-input-name: 1", consumer, count=1)
+        assert n == 1
         open(tmp_consumer, "w").write(bad2)
         defects = rg.consumer_defects(tmp_factory)
         check(any("bogus-input-name" in d for d in defects),
